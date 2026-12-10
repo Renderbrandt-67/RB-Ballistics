@@ -215,22 +215,30 @@ const RET=[["std","Standard hash"],["fine","Fine hash"],["tree","Christmas tree"
 function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;const p=prof()||{},st=p.ret||"std";
   if(st==="ghost")return ghost(sv,W,H,u==="MIL"?el*3.43775:el,u==="MIL"?wc*3.43775:wc,false);
   if(st==="ghostm")return ghost(sv,W,H,u==="MOA"?el/3.43775:el,u==="MOA"?wc/3.43775:wc,true);
-  const moa=u==="MOA",unit=moa?2:1,span=Math.max(st==="lpvo"?7*unit:4,Math.ceil(Math.max(el+1.5,Math.abs(wc)*2+1)));
-  const Ru=st==="lpvo"?Math.min(5*unit,span*.55):1,sc=(H-44)/(span+.5+Ru),cx=W/2,cy=22+sc*Ru,ink=css("--ink"),mut=css("--mut");let s="";
-  const L=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ink}" stroke-width="${w||1}"/>`,D=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r||1.6}" fill="${ink}"/>`,T=(x,y,v,a)=>`<text x="${x}" y="${y}" font-size="11" fill="${mut}"${a?` text-anchor="${a}"`:""}>${v}</text>`;
-  const halfW=(W/2-12)/sc;
-  if(st==="lpvo"){const R=Math.min(Ru,halfW*.75)*sc;s+=`<path d="M ${cx-R*Math.sin(.55)} ${cy+R*Math.cos(.55)} A ${R} ${R} 0 1 1 ${cx+R*Math.sin(.55)} ${cy+R*Math.cos(.55)}" fill="none" stroke="${ink}" stroke-width="2.5"/>`+D(cx,cy,3);
-    const post=R+unit*sc*.6;s+=L(10,cy,cx-post,cy,5)+L(cx+post,cy,W-10,cy,5)+L(cx,cy+R+6,cx,H-6,1.2);for(let v=unit;v*sc<R-4;v+=unit)for(const g of[-1,1])s+=L(cx+g*v*sc,cy-4,cx+g*v*sc,cy+4);
-    for(let v=unit;v<=span;v+=unit){const y=cy+v*sc;if(v*sc>R+4)s+=L(cx-10,y,cx+10,y)+T(cx+14,y+4,v);else s+=L(cx-5,y,cx+5,y)+T(cx+9,y+4,v)}}
-  else{s+=L(10,cy,W-10,cy,1.3)+L(cx,6,cx,H-6,1.3);const minor=st==="fine"?(moa?.5:.2):unit;
-    for(let v=minor;v<=span+1e-9;v+=minor){const y=cy+v*sc,maj=Math.abs(v/unit-Math.round(v/unit))<1e-6,num=moa?Math.round(v)%4===0:Math.round(v)%2===0;s+=L(cx-(maj?(num?14:9):4),y,cx+(maj?(num?14:9):4),y);if(maj&&num)s+=T(cx-18,y+4,Math.round(v),"end")}
-    for(let v=minor;v<=halfW;v+=minor)for(const g of[-1,1]){const x=cx+g*v*sc,maj=Math.abs(v/unit-Math.round(v/unit))<1e-6;s+=L(x,cy-(maj?6:3),x,cy+(maj?6:3))}
-    if(st==="tree")for(let v=unit;v<=span;v+=unit){const y=cy+v*sc,w=Math.min(halfW,unit*(1+Math.floor(v/unit*.7)));for(let h=unit;h<=w+1e-9;h+=unit)for(const g of[-1,1])s+=D(cx+g*h*sc,y,1.8);
-      for(let h=unit/2;h<=w;h+=unit)for(const g of[-1,1])s+=D(cx+g*h*sc,y,.9)}
-    if(st==="fine")s+=D(cx,cy,2.2)}
-  const hx=cx+wc*sc,hy=cy+el*sc;s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2" opacity=".9"/>`;
-  s+=`<text x="12" y="${H-12}" font-size="12" fill="${mut}">FFP · ${esc(u)} · hold on the red dot</text>`;sv.innerHTML=s}
-
+  /* Every size below is in reticle units (G = 1 MIL or 2 MOA) times the scale, so the whole reticle zooms as one picture, like a real FFP reticle. */
+  const moa=u==="MOA",G=moa?2:1,EPS=1e-6,M=(x,m)=>Math.abs(x/m-Math.round(x/m))<EPS;
+  const Ru=st==="lpvo"?5*G:0,span=Math.max(st==="lpvo"?7*G:4*G,Math.max(el+1.5*G,Math.abs(wc)*2+G)),top=st==="lpvo"?Ru+.6*G:1*G;
+  const sc=(H-34)/(span+top),cx=W/2,cy=10+top*sc,X=v=>cx+v*sc,Y=v=>cy+v*sc,k=G*sc;
+  const ink=css("--ink"),mut=css("--mut"),lw=.035*k,fs=.42*k;let s="",T="";const labs=[];
+  const L=(x1,y1,x2,y2,w)=>`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${ink}" stroke-width="${(w||1)*lw}"/>`;
+  const lab=(x,y,txt,anchor)=>{const w=String(txt).length*fs*.6,x0=anchor==="end"?X(x)-w:X(x);labs.push([x0-.08*k,Y(y)-fs*.85,x0+w+.08*k,Y(y)+fs*.25]);return`<text x="${X(x)}" y="${Y(y)}" font-size="${fs}" fill="${ink}"${anchor?` text-anchor="${anchor}"`:""}>${txt}</text>`};
+  const free=(x,y,r)=>!labs.some(b=>x+r>b[0]&&x-r<b[2]&&y+r>b[1]&&y-r<b[3]);
+  const D=(x,y,r)=>free(X(x),Y(y),r*k)?`<circle cx="${X(x)}" cy="${Y(y)}" r="${r*k}" fill="${ink}"/>`:"";
+  const halfW=(W/2)/sc,fineStep=st==="fine"?(moa?.5:.2):G;
+  // numbers first (tree: left of the post, others: right), marks then avoid them
+  for(let v=2*G;v<=span+EPS;v+=2*G){const y=v+fs*.35/sc;T+=st==="tree"?lab(-.56*G,y,v,"end"):st==="lpvo"&&v<Ru?lab(.35*G,y,v):lab(.55*G,y,v)}
+  if(st==="lpvo"){const R=Ru*sc;s+=`<path d="M ${cx-R*Math.sin(.55)} ${cy+R*Math.cos(.55)} A ${R} ${R} 0 1 1 ${cx+R*Math.sin(.55)} ${cy+R*Math.cos(.55)}" fill="none" stroke="${ink}" stroke-width="${.09*k}"/><circle cx="${cx}" cy="${cy}" r="${.12*k}" fill="${ink}"/>`;
+    const post=Ru+.6*G;s+=L(-halfW,0,-post,0,8)+L(post,0,halfW,0,8)+L(0,Ru+.15*G,0,span+top,1.4);
+    for(let v=G;v<Ru-.2*G;v+=G)for(const g of[-1,1])s+=L(g*v,-.12*G,g*v,.12*G);
+    for(let v=G;v<=span+EPS;v+=G){const h=v>Ru?.3*G:.15*G;s+=L(-h,v,h,v)}}
+  else{s+=L(-halfW,0,halfW,0,1.3)+L(0,-top,0,span+top,1.3);
+    for(let v=fineStep;v<=span+EPS;v+=fineStep){const maj=M(v,G),num=M(v,2*G),h=maj?(num?.45:.3)*G:.12*G;s+=L(-h,v,h,v)}
+    for(let v=fineStep;v<=halfW;v+=fineStep){const maj=M(v,G),h=maj?(M(v,2*G)?.3:.22)*G:.1*G;for(const g of[-1,1])s+=L(g*v,-h,g*v,h)}
+    if(st==="tree")for(let v=G;v<=span+EPS;v+=G){const w=Math.min(halfW,G*(1+Math.floor(v/G*.7)));for(let h=G;h<=w+EPS;h+=G)for(const g of[-1,1])s+=D(g*h,v,.075);
+      for(let h=G/2;h<=w;h+=G)for(const g of[-1,1])s+=D(g*h,v,.04)}
+    if(st==="fine")s+=`<circle cx="${cx}" cy="${cy}" r="${.06*k}" fill="${ink}"/>`}
+  const hx=X(wc),hy=Y(el);s+=T+`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2" opacity=".9"/>`;
+  s+=`<rect x="0" y="${H-24}" width="${W}" height="24" fill="${css("--bg")}"/><text x="12" y="${H-8}" font-size="12" fill="${mut}">FFP · ${esc(u)} · hold on the red dot</text>`;sv.innerHTML=s}
 /* Ramus X2 Ghostpost — design (c) Ramus Technologies. MOA geometry measured from the original drawing (16.12 px/MOA).
    MIL version keeps the layout with 1 MIL per 4 MOA label step, using 0.2/0.1 MIL subdivisions. */
 const GP={MOA:(()=>{const r=(a,b,s)=>{const o=[];for(let v=a;v<=b+1e-9;v+=s)o.push(+v.toFixed(3));return o};return{
@@ -243,18 +251,18 @@ const GP={MOA:(()=>{const r=(a,b,s)=>{const o=[];for(let v=a;v<=b+1e-9;v+=s)o.pu
   rows:[[-2,2],[-1,2],[1,2],[2,3],[3,3],[4,4],[5,4],[6,5],[7,5],[8,6]],start:.4,step:.2,col:4,colY:r(.4,4,.2),extra:[[1,[3,5]],[2,[5]],[3,[5]],[4,[5]],[5,[5]]]}})()};
 function ghost(sv,W,H,el,wc,mil){const C=GP[mil?"MIL":"MOA"],ink=css("--ink"),mut=css("--mut"),bg=css("--card"),EPS=1e-6,M=(x,m)=>Math.abs(x/m-Math.round(x/m))<EPS,q=C.big/4;
   const top=5*q,span=Math.max(14*q,Math.max(el+3*q,Math.abs(wc)*2+3*q)),sc=(H-30)/(span+top),cx=W/2,cy=8+top*sc,X=u=>cx+u*sc,Y=v=>cy+v*sc;
-  let s="",T="";const L=(x1,y1,x2,y2,w)=>`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${ink}" stroke-width="${w||1}"/>`;
-  const fs=Math.min(12,Math.max(9,sc*q*.75)),labs=[];const lab=(u,v,txt,anchor)=>{if(sc*q<4)return"";const w=String(txt).length*fs*.6+4,x=X(u),y=Y(v),x0=anchor==="middle"?x-w/2:x-2;labs.push([x0,y-fs,x0+w,y+3]);return`<text x="${x}" y="${y}" font-size="${fs}" fill="${ink}"${anchor?` text-anchor="${anchor}"`:""}>${txt}</text>`};
+  let s="",T="";const lw=.12*q*sc;const L=(x1,y1,x2,y2,w)=>`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${ink}" stroke-width="${(w||1)*lw}"/>`;
+  const fs=.8*q*sc,labs=[];const lab=(u,v,txt,anchor)=>{const w=String(txt).length*fs*.6+.15*q*sc,x=X(u),y=Y(v),x0=anchor==="middle"?x-w/2:x-2;labs.push([x0,y-fs,x0+w,y+3]);return`<text x="${x}" y="${y}" font-size="${fs}" fill="${ink}"${anchor?` text-anchor="${anchor}"`:""}>${txt}</text>`};
   const free=(x,y,r)=>!labs.some(b=>x+r>b[0]&&x-r<b[2]&&y+r>b[1]&&y-r<b[3]);
-  const rB=Math.max(1.5,C.dotR[0]*sc),rS=Math.max(.9,C.dotR[1]*sc),dot=(u,v,big)=>{const x=X(u),y=Y(v),r=big?rB:rS;return free(x,y,r+1.5)?`<circle cx="${x}" cy="${y}" r="${r}" fill="${ink}"/>`:""};
-  for(const g of[-1,1])for(const i of C.hlab)T+=lab(g*i,-C.tall-4/sc,mil?i:i,"middle");
-  for(const g of[-1,1])for(const i of C.lab)T+=lab(C.tall+3/sc,g*i+fs*.35/sc,i);
-  s+=`<circle cx="${cx}" cy="${cy}" r="${C.ring*sc}" fill="none" stroke="${ink}" stroke-width="2"/>`;
-  for(const g of[-1,1]){s+=L(g*C.gap,0,g*C.tip,0,1.3);for(const i of C.hT){const h=M(i,C.big)?C.tall:C.short;s+=L(g*i,-h,g*i,h,1)}
-    s+=`<polygon points="${X(g*C.tip)},${Y(0)} ${X(g*C.base)},${Y(-C.half)} ${X(g*C.base)},${Y(C.half)}" fill="none" stroke="${ink}"/><rect x="${Math.min(X(g*C.base),X(g*C.ring))}" y="${Y(-C.half)}" width="${Math.abs(X(g*C.ring)-X(g*C.base))}" height="${2*C.half*sc}" fill="${ink}"/>`}
-  s+=L(0,-C.gap,0,-C.tip,1.2)+L(0,-C.base,0,-C.ring,1.2)+L(0,C.gap,0,C.tip,1.2);
+  const rB=C.dotR[0]*sc,rS=C.dotR[1]*sc,dot=(u,v,big)=>{const x=X(u),y=Y(v),r=big?rB:rS;return free(x,y,r+.1*q*sc)?`<circle cx="${x}" cy="${y}" r="${r}" fill="${ink}"/>`:""};
+  for(const g of[-1,1])for(const i of C.hlab)T+=lab(g*i,-C.tall-.25*q,i,"middle");
+  for(const g of[-1,1])for(const i of C.lab)T+=lab(C.tall+.2*q,g*i+fs*.35/sc,i);
+  s+=`<circle cx="${cx}" cy="${cy}" r="${C.ring*sc}" fill="none" stroke="${ink}" stroke-width="${1.2*lw}"/>`;
+  for(const g of[-1,1]){s+=L(g*C.gap,0,g*C.tip,0,1.6);for(const i of C.hT){const h=M(i,C.big)?C.tall:C.short;s+=L(g*i,-h,g*i,h,1)}
+    s+=`<polygon points="${X(g*C.tip)},${Y(0)} ${X(g*C.base)},${Y(-C.half)} ${X(g*C.base)},${Y(C.half)}" fill="none" stroke="${ink}" stroke-width="${lw}"/><rect x="${Math.min(X(g*C.base),X(g*C.ring))}" y="${Y(-C.half)}" width="${Math.abs(X(g*C.ring)-X(g*C.base))}" height="${2*C.half*sc}" fill="${ink}"/>`}
+  s+=L(0,-C.gap,0,-C.tip)+L(0,-C.base,0,-C.ring)+L(0,C.gap,0,C.tip);
   for(const i of C.upT){const h=M(i,C.big)?C.tall:C.short;s+=L(-h,-i,h,-i,1)}for(const i of C.dnT){const h=M(i,C.big)?C.tall:C.short;s+=L(-h,i,h,i,1)}
-  s+=`<polygon points="${X(0)},${Y(C.tip)} ${X(-C.half)},${Y(C.base)} ${X(C.half)},${Y(C.base)}" fill="none" stroke="${ink}"/><rect x="${X(-C.half)}" y="${Y(C.base)}" width="${2*C.half*sc}" height="${(C.ring-C.base)*sc}" fill="${ink}"/><circle cx="${cx}" cy="${cy}" r="1.2" fill="${ink}"/>`;
+  s+=`<polygon points="${X(0)},${Y(C.tip)} ${X(-C.half)},${Y(C.base)} ${X(C.half)},${Y(C.base)}" fill="none" stroke="${ink}" stroke-width="${lw}"/><rect x="${X(-C.half)}" y="${Y(C.base)}" width="${2*C.half*sc}" height="${(C.ring-C.base)*sc}" fill="${ink}"/><circle cx="${cx}" cy="${cy}" r="${.08*q*sc}" fill="${ink}"/>`;
   const xs=w=>{const o=[];for(let i=Math.round(C.start/C.step);i*C.step<=w+EPS;i++)o.push(+(i*C.step).toFixed(3));return o};
   for(const[v,w]of C.rows)for(const i of xs(w))for(const g of[-1,1])s+=dot(g*i,v,M(i,C.big));
   for(const v of C.colY)for(const g of[-1,1])for(const sy of[-1,1])if(!(sy>0&&C.rows.some(r=>Math.abs(r[0]-v)<EPS&&r[1]>=C.col)))s+=dot(g*C.col,sy*v,M(v,C.big));
