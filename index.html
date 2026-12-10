@@ -157,7 +157,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const f=(v,d)=>v==null||!Number.isFinite(v)?"–":v.toFixed(d);
 const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim()||"#888";
 const S={profiles:[],vel:[],hits:[],env:{temp:70,pressure:29.92,baro:true,alt:1100,humidity:20,wind:0,clock:3,angle:0},sel:null,dist:600,tbl:{start:100,step:100,end:1000},db:null,uid:null,ready:false,models:{},busy:{}};
-const PF=[["name","Profile name","t"],["caliber","Caliber","t"],["bullet","Bullet","t"],["wt","Weight (gr)","n"],["dia","Diameter (in)","n"],["len","Bullet length (in)","n"],["model","Drag model","s:G7,G1"],["bc","Book BC","n"],["mv","Muzzle velocity (fps)","n"],["mvTemp","MV measured at (°F)","n"],["sens","Temp sensitivity (fps/°F)","n"],["sh","Sight height (in)","n"],["zero","Zero range (yd)","n"],["twist","Twist (1:x in)","n"],["left","Twist direction","s:Right,Left"],["unit","Scope units","s:MIL,MOA"],["click","Click value","n"]];
+const PF=[["name","Profile name","t"],["caliber","Caliber","t"],["bullet","Bullet","t"],["wt","Weight (gr)","n"],["dia","Diameter (in)","n"],["len","Bullet length (in)","n"],["model","Drag model","s:G7,G1"],["bc","Book BC","n"],["mv","Muzzle velocity (fps)","n"],["mvTemp","MV measured at (°F)","n"],["sens","Temp sensitivity (fps/°F)","n"],["sh","Sight height (in)","n"],["zero","Zero range (yd)","n"],["twist","Twist (1:x in)","n"],["left","Twist direction","s:Right,Left"],["unit","Scope units","s:MIL,MOA"],["ret","Reticle style","r"],["click","Click value","n"]];
 const STARTER={name:"6.5 CM 140 ELD-M",caliber:"6.5 Creedmoor",bullet:"Hornady 140 ELD Match",wt:140,dia:.264,len:1.37,model:"G7",bc:.326,mv:2710,mvTemp:59,sens:0,sh:1.5,zero:100,twist:8,left:"Right",unit:"MIL",click:.1};
 const prof=()=>S.profiles.find(p=>p.id===S.sel)||S.profiles[0]||null;
 const pobj=p=>({...p,left:p.left==="Left",wt:num(p.wt),dia:num(p.dia),len:num(p.len),bc:num(p.bc),mv:num(p.mv),sh:num(p.sh)??1.5,zero:num(p.zero)??100,twist:num(p.twist),mvTemp:num(p.mvTemp)??59,sens:num(p.sens)??0});
@@ -186,7 +186,7 @@ function vDope(){const p=prof();if(!p)return noProfile();const c=current(p),u=p.
   $("#app").innerHTML=`<div class="pagehead"><div><h2>${esc(p.name)}</h2><div class="mut">${esc([p.caliber,p.bullet].filter(Boolean).join(" · "))}</div></div>${profSel()}</div>${statusHtml(p)}
   <section class="hold"><div class="card read"><div class="dist"><label>Distance (yd)<input id="dn" inputmode="numeric" value="${esc(S.dist)}"></label><input type="range" id="dr" min="100" max="1500" step="25" value="${esc(S.dist)}" aria-label="Distance"></div>
    <div class="big"><div class="el"><span class="mut small">Elevation · dial up</span><b class="num" id="oEl">–</b><span class="small mut" id="oElc"></span></div><div class="wd"><span class="mut small">Wind · hold</span><b class="num" id="oWd">–</b><span class="small mut" id="oWdc"></span></div></div>
-   <div class="facts" id="facts"></div></div><div class="card ret"><svg id="ret" role="img" aria-label="Reticle with hold point"></svg></div></section>
+   <div class="facts" id="facts"></div></div><div class="card" style="display:grid;gap:8px;grid-template-rows:auto 1fr"><label style="grid-template-columns:auto 1fr;align-items:center;gap:10px">Reticle<select id="rsel">${RET.map(([k,l])=>`<option value="${k}"${(p.ret||"std")===k?" selected":""}>${l}</option>`).join("")}</select></label><div class="ret"><svg id="ret" role="img" aria-label="Reticle with hold point"></svg></div></div></section>
   <details class="sec" open><summary>Conditions</summary><div class="in"><div class="grid">
    <label>Temperature (°F)<input data-e="temp" inputmode="decimal" value="${esc(e.temp)}"></label><label>Pressure (inHg)<input data-e="pressure" inputmode="decimal" value="${esc(e.pressure)}"></label>
    <label>Pressure type<select data-e="baro"><option value="1"${e.baro!==false?" selected":""}>Weather report (sea-level)</option><option value="0"${e.baro===false?" selected":""}>Station (absolute)</option></select></label>
@@ -208,16 +208,26 @@ function vDope(){const p=prof();if(!p)return noProfile();const c=current(p),u=p.
   $("#dn").oninput=()=>{$("#dr").value=$("#dn").value;draw()};$("#dr").oninput=()=>{$("#dn").value=$("#dr").value;draw()};
   ["#ts","#tp","#te"].forEach(s=>$(s).onchange=table);
   document.querySelectorAll("[data-e]").forEach(i=>i.onchange=()=>{const k=i.dataset.e;S.env[k]=k==="baro"?i.value==="1":num(i.value);saveEnv();vDope()});
+  $("#rsel").onchange=async e=>{await save("profiles",{...p,ret:e.target.value});reticle(...S._ret)};
   bindSel();draw();table();new ResizeObserver(()=>reticle(S._ret[0],S._ret[1],S._ret[2])).observe($("#ret"))}
 
-function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;
-  const span=Math.max(4,Math.ceil(Math.max(el+1.5,Math.abs(wc)*2+1))),unit=u==="MOA"?2:1,maxU=u==="MOA"?Math.max(8,span):span;
-  const sc=(H-40)/(maxU+1.5),cx=W/2,cy=20+sc*1;let s=`<rect width="${W}" height="${H}" fill="none"/>`;const ink=css("--ink"),mut=css("--mut");
-  s+=`<line x1="10" x2="${W-10}" y1="${cy}" y2="${cy}" stroke="${ink}" stroke-width="1.5"/><line x1="${cx}" x2="${cx}" y1="6" y2="${H-6}" stroke="${ink}" stroke-width="1.5"/>`;
-  for(let v=unit;v<=maxU;v+=unit){const y=cy+v*sc,big=u==="MOA"?v%4===0:v%2===0;s+=`<line x1="${cx-(big?14:7)}" x2="${cx+(big?14:7)}" y1="${y}" y2="${y}" stroke="${ink}"/>`;if(big)s+=`<text x="${cx+18}" y="${y+4}" font-size="11" fill="${mut}">${v}</text>`}
-  for(let v=unit;v*sc<W/2-12;v+=unit)for(const sgn of[-1,1]){const x=cx+sgn*v*sc;s+=`<line x1="${x}" x2="${x}" y1="${cy-6}" y2="${cy+6}" stroke="${ink}"/>`}
-  const hx=cx+wc*sc,hy=cy+el*sc;s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2"/>`;
-  s+=`<text x="12" y="${H-12}" font-size="12" fill="${mut}">FFP reticle · ${esc(u)} · hold on the red dot</text>`;sv.innerHTML=s}
+const RET=[["std","Standard hash"],["fine","Fine hash"],["tree","Christmas tree"],["lpvo","LPVO horseshoe"]];
+function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;const p=prof()||{},st=p.ret||"std";
+  const moa=u==="MOA",unit=moa?2:1,span=Math.max(st==="lpvo"?7*unit:4,Math.ceil(Math.max(el+1.5,Math.abs(wc)*2+1)));
+  const Ru=st==="lpvo"?Math.min(5*unit,span*.55):1,sc=(H-44)/(span+.5+Ru),cx=W/2,cy=22+sc*Ru,ink=css("--ink"),mut=css("--mut");let s="";
+  const L=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ink}" stroke-width="${w||1}"/>`,D=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r||1.6}" fill="${ink}"/>`,T=(x,y,v,a)=>`<text x="${x}" y="${y}" font-size="11" fill="${mut}"${a?` text-anchor="${a}"`:""}>${v}</text>`;
+  const halfW=(W/2-12)/sc;
+  if(st==="lpvo"){const R=Math.min(Ru,halfW*.75)*sc;s+=`<path d="M ${cx-R*Math.sin(.55)} ${cy+R*Math.cos(.55)} A ${R} ${R} 0 1 1 ${cx+R*Math.sin(.55)} ${cy+R*Math.cos(.55)}" fill="none" stroke="${ink}" stroke-width="2.5"/>`+D(cx,cy,3);
+    const post=R+unit*sc*.6;s+=L(10,cy,cx-post,cy,5)+L(cx+post,cy,W-10,cy,5)+L(cx,cy+R+6,cx,H-6,1.2);for(let v=unit;v*sc<R-4;v+=unit)for(const g of[-1,1])s+=L(cx+g*v*sc,cy-4,cx+g*v*sc,cy+4);
+    for(let v=unit;v<=span;v+=unit){const y=cy+v*sc;if(v*sc>R+4)s+=L(cx-10,y,cx+10,y)+T(cx+14,y+4,v);else s+=L(cx-5,y,cx+5,y)+T(cx+9,y+4,v)}}
+  else{s+=L(10,cy,W-10,cy,1.3)+L(cx,6,cx,H-6,1.3);const minor=st==="fine"?(moa?.5:.2):unit;
+    for(let v=minor;v<=span+1e-9;v+=minor){const y=cy+v*sc,maj=Math.abs(v/unit-Math.round(v/unit))<1e-6,num=moa?Math.round(v)%4===0:Math.round(v)%2===0;s+=L(cx-(maj?(num?14:9):4),y,cx+(maj?(num?14:9):4),y);if(maj&&num)s+=T(cx-18,y+4,Math.round(v),"end")}
+    for(let v=minor;v<=halfW;v+=minor)for(const g of[-1,1]){const x=cx+g*v*sc,maj=Math.abs(v/unit-Math.round(v/unit))<1e-6;s+=L(x,cy-(maj?6:3),x,cy+(maj?6:3))}
+    if(st==="tree")for(let v=unit;v<=span;v+=unit){const y=cy+v*sc,w=Math.min(halfW,unit*(1+Math.floor(v/unit*.7)));for(let h=unit;h<=w+1e-9;h+=unit)for(const g of[-1,1])s+=D(cx+g*h*sc,y,1.8);
+      for(let h=unit/2;h<=w;h+=unit)for(const g of[-1,1])s+=D(cx+g*h*sc,y,.9)}
+    if(st==="fine")s+=D(cx,cy,2.2)}
+  const hx=cx+wc*sc,hy=cy+el*sc;s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2" opacity=".9"/>`;
+  s+=`<text x="12" y="${H-12}" font-size="12" fill="${mut}">FFP · ${esc(u)} · hold on the red dot</text>`;sv.innerHTML=s}
 
 function vData(){const p=prof();if(!p)return noProfile();const u=p.unit||"MIL",c=current(p),fit=c.m.fit,vel=S.vel.filter(v=>v.pid===p.id).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),hits=S.hits.filter(h=>h.pid===p.id).sort((a,b)=>num(a.yd)-num(b.yd)),e=S.env;
   const res=id=>fit&&fit.res?fit.res.find(r=>r.id===id):null;
@@ -239,7 +249,7 @@ function vProfiles(){const p=S.editP!==undefined?S.editP:(S.profiles.length?null
   $("#app").innerHTML=`<div class="pagehead"><h2>Profiles</h2>${p?"":`<button class="pri" type="button" id="newp">New profile</button>`}</div>
   ${S.profiles.length?`<div class="card" style="margin-bottom:14px"><div class="scroll"><table><thead><tr><th>Profile</th><th>BC</th><th>MV</th><th>Zero</th><th>Data</th><th></th></tr></thead><tbody>${S.profiles.map(q=>`<tr><td><b>${esc(q.name)}</b><div class="small mut">${esc(q.bullet||"")}</div></td><td class="num">${esc(q.model)} ${esc(q.bc)}</td><td class="num">${esc(q.mv)}</td><td class="num">${esc(q.zero)} yd</td><td class="num">${S.vel.filter(v=>v.pid===q.id).length} chrono · ${S.hits.filter(h=>h.pid===q.id).length} hits</td><td><button type="button" class="ghost" data-ep="${esc(q.id)}">Edit</button></td></tr>`).join("")}</tbody></table></div></div>`:""}
   ${p?`<form id="pf" class="card"><h3 style="font-size:24px;margin-bottom:6px">${p.id?"Edit profile":"New profile"}</h3>${!p.id&&!S.profiles.length?`<p class="small mut" style="margin-top:0">Filled with example values for a 6.5 Creedmoor 140 ELD-M. Check BC and velocity against your own bullet and chronograph.</p>`:""}
-   <div class="grid">${PF.map(([k,l,t])=>t.startsWith("s:")?`<label>${l}<select name="${k}">${t.slice(2).split(",").map(o=>`<option${o===String(p[k]??"")?" selected":""}>${o}</option>`).join("")}</select></label>`:`<label>${l}<input name="${k}"${t==="n"?' inputmode="decimal"':""} value="${esc(p[k]??"")}"${k==="name"||k==="bc"||k==="mv"?" required":""}></label>`).join("")}</div>
+   <div class="grid">${PF.map(([k,l,t])=>t==="r"?`<label>${l}<select name="${k}">${RET.map(([v,n])=>`<option value="${v}"${(p[k]||"std")===v?" selected":""}>${n}</option>`).join("")}</select></label>`:t.startsWith("s:")?`<label>${l}<select name="${k}">${t.slice(2).split(",").map(o=>`<option${o===String(p[k]??"")?" selected":""}>${o}</option>`).join("")}</select></label>`:`<label>${l}<input name="${k}"${t==="n"?' inputmode="decimal"':""} value="${esc(p[k]??"")}"${k==="name"||k==="bc"||k==="mv"?" required":""}></label>`).join("")}</div>
    <p class="small mut">Bullet length and twist turn on spin drift. Temperature sensitivity can stay 0: chrono sessions at different temperatures will learn it.</p>
    <div class="row"><button class="pri" type="submit">Save profile</button>${S.profiles.length?`<button type="button" class="ghost" id="cancelp">Cancel</button>`:""}${p.id?`<button type="button" class="ghost" id="delp" style="color:var(--red)">Delete profile</button>`:""}</div></form>`:""}`;
   if($("#newp"))$("#newp").onclick=()=>{S.editP={...STARTER,name:""};vProfiles()};
