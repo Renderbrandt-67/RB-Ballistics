@@ -211,8 +211,9 @@ function vDope(){const p=prof();if(!p)return noProfile();const c=current(p),u=p.
   $("#rsel").onchange=async e=>{await save("profiles",{...p,ret:e.target.value});reticle(...S._ret)};
   bindSel();draw();table();new ResizeObserver(()=>reticle(S._ret[0],S._ret[1],S._ret[2])).observe($("#ret"))}
 
-const RET=[["std","Standard hash"],["fine","Fine hash"],["tree","Christmas tree"],["lpvo","LPVO horseshoe"]];
+const RET=[["std","Standard hash"],["fine","Fine hash"],["tree","Christmas tree"],["lpvo","LPVO horseshoe"],["ghost","Ramus X2 Ghostpost (MOA)"]];
 function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;const p=prof()||{},st=p.ret||"std";
+  if(st==="ghost")return ghost(sv,W,H,u==="MIL"?el*3.43775:el,u==="MIL"?wc*3.43775:wc);
   const moa=u==="MOA",unit=moa?2:1,span=Math.max(st==="lpvo"?7*unit:4,Math.ceil(Math.max(el+1.5,Math.abs(wc)*2+1)));
   const Ru=st==="lpvo"?Math.min(5*unit,span*.55):1,sc=(H-44)/(span+.5+Ru),cx=W/2,cy=22+sc*Ru,ink=css("--ink"),mut=css("--mut");let s="";
   const L=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ink}" stroke-width="${w||1}"/>`,D=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r||1.6}" fill="${ink}"/>`,T=(x,y,v,a)=>`<text x="${x}" y="${y}" font-size="11" fill="${mut}"${a?` text-anchor="${a}"`:""}>${v}</text>`;
@@ -228,6 +229,30 @@ function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;cons
     if(st==="fine")s+=D(cx,cy,2.2)}
   const hx=cx+wc*sc,hy=cy+el*sc;s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2" opacity=".9"/>`;
   s+=`<text x="12" y="${H-12}" font-size="12" fill="${mut}">FFP · ${esc(u)} · hold on the red dot</text>`;sv.innerHTML=s}
+
+/* Ramus X2 Ghostpost — reticle design (c) Ramus Technologies / Renderbrandt. Units: MOA. */
+function ghost(sv,W,H,el,wc){const ink=css("--ink"),mut=css("--mut"),top=5,span=Math.max(14,Math.ceil(Math.max(el+3,Math.abs(wc)*2+3))),sc=(H-30)/(span+top),cx=W/2,cy=8+top*sc;
+  const X=u=>cx+u*sc,Y=v=>cy+v*sc;let s="";const L=(x1,y1,x2,y2,w)=>`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${ink}" stroke-width="${w||1}"/>`;
+  const dot=(u,v,r)=>`<circle cx="${X(u)}" cy="${Y(v)}" r="${r}" fill="${ink}"/>`,lab=(u,v,txt,a)=>sc>5?`<text x="${X(u)}" y="${Y(v)}" font-size="${Math.min(12,Math.max(9,sc*.75))}" fill="${ink}" stroke="${css("--card")}" stroke-width="3" paint-order="stroke"${a?` text-anchor="${a}"`:""}>${txt}</text>`:"";
+  const dr=i=>{const a=Math.abs(i);return(a%4===0?1.6:a%2===0?1.2:.75)*Math.max(.8,Math.min(1.6,sc/9))};
+  const R=40;s+=`<circle cx="${cx}" cy="${cy}" r="${R*sc}" fill="none" stroke="${ink}" stroke-width="2"/>`;
+  // horizontal stadia
+  for(const g of[-1,1]){s+=L(g*1,0,g*32,0,1.2);for(let i=.5;i<=32;i+=.5){const fine=i%1!==0;if(fine&&i<24)continue;const h=i%8===0?1.1:i%4===0?.8:i%2===0?.5:fine?.3:.3;if(i%2!==0&&i<24&&!fine)continue;s+=L(g*i,-h,g*i,h,i%8===0?1.2:1)}
+    for(const i of[8,16,24,32])s+=lab(g*i,-1.6,i,"middle");
+    s+=`<polygon points="${X(g*32)},${Y(0)} ${X(g*36)},${Y(-1.5)} ${X(g*36)},${Y(1.5)}" fill="none" stroke="${ink}"/>`+`<rect x="${Math.min(X(g*36),X(g*R))}" y="${Y(-1.5)}" width="${Math.abs(X(g*R)-X(g*36))}" height="${3*sc}" fill="${ink}"/>`}
+  // vertical: up ladder 0..32, down ladder 0..32, posts
+  s+=L(0,-1,0,-32,1.2)+L(0,-37,0,-R,1.2)+L(0,1,0,32,1.2);
+  for(const g of[-1,1])for(let i=1;i<=32;i+=(g<0&&i>=24?.5:1)){const h=i%4===0?1:i%2===0?.6:.35;s+=L(-h,g*i,h,g*i,1);if(i%4===0&&i<=32)s+=lab(1.4,g*i+.45,i)}
+  s+=`<polygon points="${X(0)},${Y(32)} ${X(-1.5)},${Y(36)} ${X(1.5)},${Y(36)}" fill="none" stroke="${ink}"/><rect x="${X(-1.5)}" y="${Y(36)}" width="${3*sc}" height="${(R-36)*sc}" fill="${ink}"/>`+dot(0,0,1.2);
+  // dot field
+  const row=(v,from,to)=>{let o="";for(let i=from;i<=to;i++)for(const g of[-1,1])o+=dot(g*i,v,dr(i));return o};
+  s+=row(-8,2,8)+row(-4,2,8);
+  for(let v=-16;v<=16;v++)for(const g of[-1,1])if(v!==0)s+=dot(g*16,v,v%4===0?dr(4):dr(1));
+  s+=row(4,2,8)+[12,20].map(i=>dot(i,4,dr(4))+dot(-i,4,dr(4))).join("");
+  s+=row(8,1,12)+row(12,1,12)+row(16,1,16)+row(20,1,16)+row(24,1,20)+row(28,1,20)+row(32,1,24);
+  for(const v of[4,8,12,16,20])s+=dot(20,v,dr(4))+dot(-20,v,dr(4));
+  const hx=X(wc),hy=Y(el);s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2" opacity=".9"/>`;
+  s+=`<rect x="0" y="${H-24}" width="${W}" height="24" fill="${css("--bg")}"/><text x="12" y="${H-8}" font-size="12" fill="${mut}">Ramus X2 Ghostpost · FFP · MOA · hold on the red dot</text>`;sv.innerHTML=s}
 
 function vData(){const p=prof();if(!p)return noProfile();const u=p.unit||"MIL",c=current(p),fit=c.m.fit,vel=S.vel.filter(v=>v.pid===p.id).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),hits=S.hits.filter(h=>h.pid===p.id).sort((a,b)=>num(a.yd)-num(b.yd)),e=S.env;
   const res=id=>fit&&fit.res?fit.res.find(r=>r.id===id):null;
