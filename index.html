@@ -231,32 +231,34 @@ function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;cons
   const hx=cx+wc*sc,hy=cy+el*sc;s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2" opacity=".9"/>`;
   s+=`<text x="12" y="${H-12}" font-size="12" fill="${mut}">FFP · ${esc(u)} · hold on the red dot</text>`;sv.innerHTML=s}
 
-/* Ramus X2 Ghostpost — reticle design (c) Ramus Technologies / Renderbrandt. MOA original, MIL version scaled 1 MIL = 4 MOA grid. */
-function ghost(sv,W,H,el,wc,mil){const ink=css("--ink"),mut=css("--mut"),bg=css("--card"),q=mil?.25:1,tick=mil?.2:1,dstep=mil?.2:1,fine=mil?.1:.5,EPS=1e-6;
-  const M=(x,m)=>Math.abs(x/m-Math.round(x/m))<EPS,rng=(a,b,st)=>{const o=[];for(let i=Math.round(a/st);i*st<=b+EPS;i++)o.push(+(i*st).toFixed(4));return o};
-  const top=5*q,span=Math.max(14*q,Math.max(el+3*q,Math.abs(wc)*2+3*q)),sc=(H-30)/(span+top),cx=W/2,cy=8+top*sc;
-  const X=u=>cx+u*sc,Y=v=>cy+v*sc;let s="";const L=(x1,y1,x2,y2,w)=>`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${ink}" stroke-width="${w||1}"/>`;
-  const fs=Math.min(12,Math.max(9,sc*q*.75)),lw=txt=>String(txt).length*fs*.6+6,dot=(u,v,r)=>`<circle cx="${X(u)}" cy="${Y(v)}" r="${r}" fill="${ink}"/>`;
-  const labs=[];const lab=(u,v,txt,anchor)=>{if(sc*q<4)return"";const w=lw(txt),x=X(u),y=Y(v),x0=anchor==="middle"?x-w/2:x-3;labs.push([x0,y-fs,x0+w,y+3]);return`<text x="${x}" y="${y}" font-size="${fs}" fill="${ink}"${anchor?` text-anchor="${anchor}"`:""}>${txt}</text>`};
-  const free=(u,v,r)=>{const x=X(u),y=Y(v);return!labs.some(b=>x+r>b[0]&&x-r<b[2]&&y+r>b[1]&&y-r<b[3])};
-  const dr=i=>(M(i,4*q)?1.6:(!mil&&M(i,2*q))?1.2:.75)*Math.max(.8,Math.min(1.6,sc*q/9));
-  const R=40*q,P=36*q,E=32*q;let T="";
-  // labels first so marks can avoid them
-  for(const g of[-1,1])for(const i of rng(8*q,E,8*q))T+=lab(g*i,-1.1*q-5/sc,mil?i:Math.round(i),"middle");
-  for(const g of[-1,1])for(const i of rng(4*q,E,4*q))T+=lab(1.45*q+3/sc,g*i+fs*.35/sc,mil?i:Math.round(i));
-  s+=`<circle cx="${cx}" cy="${cy}" r="${R*sc}" fill="none" stroke="${ink}" stroke-width="2"/>`;
-  for(const g of[-1,1]){s+=L(g*q,0,g*E,0,1.2);
-    for(const i of rng(fine,E,fine)){const inFine=i>=24*q-EPS,main=M(i,2*q);if(!main&&!inFine)continue;const h=(M(i,8*q)?1.1:M(i,4*q)?.8:main?.5:.3)*q;s+=L(g*i,-h,g*i,h,M(i,8*q)?1.2:1)}
-    s+=`<polygon points="${X(g*E)},${Y(0)} ${X(g*P)},${Y(-1.5*q)} ${X(g*P)},${Y(1.5*q)}" fill="none" stroke="${ink}"/><rect x="${Math.min(X(g*P),X(g*R))}" y="${Y(-1.5*q)}" width="${Math.abs(X(g*R)-X(g*P))}" height="${3*q*sc}" fill="${ink}"/>`}
-  s+=L(0,-q,0,-E,1.2)+L(0,-37*q,0,-R,1.2)+L(0,q,0,E,1.2);
-  for(const g of[-1,1])for(const i of rng(g<0?fine:tick,E,g<0?fine:tick)){const inFine=i>=24*q-EPS;if(g<0&&!inFine&&!M(i,tick))continue;const h=(M(i,4*q)?1:M(i,mil?1:2*q)?.6:.35)*q;s+=L(-h,g*i,h,g*i,1)}
-  s+=`<polygon points="${X(0)},${Y(E)} ${X(-1.5*q)},${Y(P)} ${X(1.5*q)},${Y(P)}" fill="none" stroke="${ink}"/><rect x="${X(-1.5*q)}" y="${Y(P)}" width="${3*q*sc}" height="${(R-P)*sc}" fill="${ink}"/>`+dot(0,0,1.2);
-  const row=(v,a,b)=>{let o="";for(const i of rng(a*q,b*q,dstep))for(const g of[-1,1]){const r=dr(i);if(free(g*i,v*q,r+2))o+=dot(g*i,v*q,r)}return o};
-  s+=row(-8,2,8)+row(-4,2,8);
-  for(const v of rng(-16*q,16*q,dstep))for(const g of[-1,1])if(Math.abs(v)>EPS){const r=M(v,4*q)?dr(4*q):dr(dstep*.999);if(free(g*16*q,v,r+2))s+=dot(g*16*q,v,r)}
-  s+=row(4,2,8);for(const i of[12,20])for(const g of[-1,1])s+=dot(g*i*q,4*q,dr(4*q));
-  s+=row(8,1,12)+row(12,1,12)+row(16,1,16)+row(20,1,16)+row(24,1,20)+row(28,1,20)+row(32,1,24);
-  for(const v of[4,8,12,16,20])for(const g of[-1,1])s+=dot(g*20*q,v*q,dr(4*q));
+/* Ramus X2 Ghostpost — design (c) Ramus Technologies. MOA geometry measured from the original drawing (16.12 px/MOA).
+   MIL version keeps the layout with 1 MIL per 4 MOA label step, using 0.2/0.1 MIL subdivisions. */
+const GP={MOA:(()=>{const r=(a,b,s)=>{const o=[];for(let v=a;v<=b+1e-9;v+=s)o.push(+v.toFixed(3));return o};return{
+  big:4,lab:[4,8,12,16,20,24,28,32],hlab:[8,16,24,32],ring:40,tip:32,base:36,half:1.5,short:.33,tall:.95,dotR:[.2,.13],gap:1,
+  hT:r(1,24,1).concat(r(24.5,32,.5)),upT:[1,2,4,6,8].concat(r(9,24,1),r(24.5,32,.5)),dnT:[1,2,4].concat(r(6,32,2)),
+  rows:[[-8,8],[-4,8],[4,8],[8,12],[12,12],[16,16],[20,16],[24,20],[28,20],[32,24]],start:2,step:1,col:16,colY:r(2,16,1),extra:[[4,[12,20]],[8,[20]],[12,[20]],[16,[20]],[20,[20]]]}})(),
+ MIL:(()=>{const r=(a,b,s)=>{const o=[];for(let v=a;v<=b+1e-9;v+=s)o.push(+v.toFixed(3));return o};return{
+  big:1,lab:[1,2,3,4,5,6,7,8],hlab:[2,4,6,8],ring:10,tip:8,base:9,half:.375,short:.085,tall:.24,dotR:[.05,.033],gap:.25,
+  hT:r(.2,6,.2).concat(r(6.1,8,.1)),upT:r(.2,6,.2).concat(r(6.1,8,.1)),dnT:r(.2,1,.2).concat(r(1.5,8,.5)),
+  rows:[[-2,2],[-1,2],[1,2],[2,3],[3,3],[4,4],[5,4],[6,5],[7,5],[8,6]],start:.4,step:.2,col:4,colY:r(.4,4,.2),extra:[[1,[3,5]],[2,[5]],[3,[5]],[4,[5]],[5,[5]]]}})()};
+function ghost(sv,W,H,el,wc,mil){const C=GP[mil?"MIL":"MOA"],ink=css("--ink"),mut=css("--mut"),bg=css("--card"),EPS=1e-6,M=(x,m)=>Math.abs(x/m-Math.round(x/m))<EPS,q=C.big/4;
+  const top=5*q,span=Math.max(14*q,Math.max(el+3*q,Math.abs(wc)*2+3*q)),sc=(H-30)/(span+top),cx=W/2,cy=8+top*sc,X=u=>cx+u*sc,Y=v=>cy+v*sc;
+  let s="",T="";const L=(x1,y1,x2,y2,w)=>`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${ink}" stroke-width="${w||1}"/>`;
+  const fs=Math.min(12,Math.max(9,sc*q*.75)),labs=[];const lab=(u,v,txt,anchor)=>{if(sc*q<4)return"";const w=String(txt).length*fs*.6+4,x=X(u),y=Y(v),x0=anchor==="middle"?x-w/2:x-2;labs.push([x0,y-fs,x0+w,y+3]);return`<text x="${x}" y="${y}" font-size="${fs}" fill="${ink}"${anchor?` text-anchor="${anchor}"`:""}>${txt}</text>`};
+  const free=(x,y,r)=>!labs.some(b=>x+r>b[0]&&x-r<b[2]&&y+r>b[1]&&y-r<b[3]);
+  const rB=Math.max(1.5,C.dotR[0]*sc),rS=Math.max(.9,C.dotR[1]*sc),dot=(u,v,big)=>{const x=X(u),y=Y(v),r=big?rB:rS;return free(x,y,r+1.5)?`<circle cx="${x}" cy="${y}" r="${r}" fill="${ink}"/>`:""};
+  for(const g of[-1,1])for(const i of C.hlab)T+=lab(g*i,-C.tall-4/sc,mil?i:i,"middle");
+  for(const g of[-1,1])for(const i of C.lab)T+=lab(C.tall+3/sc,g*i+fs*.35/sc,i);
+  s+=`<circle cx="${cx}" cy="${cy}" r="${C.ring*sc}" fill="none" stroke="${ink}" stroke-width="2"/>`;
+  for(const g of[-1,1]){s+=L(g*C.gap,0,g*C.tip,0,1.3);for(const i of C.hT){const h=M(i,C.big)?C.tall:C.short;s+=L(g*i,-h,g*i,h,1)}
+    s+=`<polygon points="${X(g*C.tip)},${Y(0)} ${X(g*C.base)},${Y(-C.half)} ${X(g*C.base)},${Y(C.half)}" fill="none" stroke="${ink}"/><rect x="${Math.min(X(g*C.base),X(g*C.ring))}" y="${Y(-C.half)}" width="${Math.abs(X(g*C.ring)-X(g*C.base))}" height="${2*C.half*sc}" fill="${ink}"/>`}
+  s+=L(0,-C.gap,0,-C.tip,1.2)+L(0,-C.base,0,-C.ring,1.2)+L(0,C.gap,0,C.tip,1.2);
+  for(const i of C.upT){const h=M(i,C.big)?C.tall:C.short;s+=L(-h,-i,h,-i,1)}for(const i of C.dnT){const h=M(i,C.big)?C.tall:C.short;s+=L(-h,i,h,i,1)}
+  s+=`<polygon points="${X(0)},${Y(C.tip)} ${X(-C.half)},${Y(C.base)} ${X(C.half)},${Y(C.base)}" fill="none" stroke="${ink}"/><rect x="${X(-C.half)}" y="${Y(C.base)}" width="${2*C.half*sc}" height="${(C.ring-C.base)*sc}" fill="${ink}"/><circle cx="${cx}" cy="${cy}" r="1.2" fill="${ink}"/>`;
+  const xs=w=>{const o=[];for(let i=Math.round(C.start/C.step);i*C.step<=w+EPS;i++)o.push(+(i*C.step).toFixed(3));return o};
+  for(const[v,w]of C.rows)for(const i of xs(w))for(const g of[-1,1])s+=dot(g*i,v,M(i,C.big));
+  for(const v of C.colY)for(const g of[-1,1])for(const sy of[-1,1])if(!(sy>0&&C.rows.some(r=>Math.abs(r[0]-v)<EPS&&r[1]>=C.col)))s+=dot(g*C.col,sy*v,M(v,C.big));
+  for(const[v,list]of C.extra)for(const i of list)for(const g of[-1,1])if(!(Math.abs(i-C.col)<EPS))s+=dot(g*i,v,true);
   s+=T;const hx=X(wc),hy=Y(el);s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${bg}" stroke-width="2" opacity=".9"/>`;
   s+=`<rect x="0" y="${H-24}" width="${W}" height="24" fill="${css("--bg")}"/><text x="12" y="${H-8}" font-size="12" fill="${mut}">Ramus X2 Ghostpost · FFP · ${mil?"MIL":"MOA"} · hold on the red dot</text>`;sv.innerHTML=s}
 
