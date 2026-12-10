@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<!--
+  Dope Lab
+  Copyright (c) 2026 Renderbrandt (renderbrandt.com). All rights reserved.
+  This software, its design, code, ballistic solver and truing logic are proprietary.
+  No part of it may be copied, modified, redistributed or used to build
+  another product without written permission from the copyright holder.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Renderbrandt">
+<meta name="copyright" content="Copyright (c) 2026 Renderbrandt. All rights reserved.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dope Lab</title>
+<meta name="claude:search" content="A rifle ballistic calculator and dope card that learns. You set up a rifle and load profile, enter conditions, and get elevation and wind holds in MIL or MOA with a reticle hold view and a dope table. Logging chronograph sessions and real impacts trues velocity, temperature sensitivity and BC so predictions improve over time. Similar to a ballistic solver app or come-up card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: field instrument — exact, quiet, readable in sun
+   IDEA: a laminated dope card on the stock, with the scope's reticle beside it
+   PICTURE: the reticle with the hold dot for the chosen distance, numbers huge beside it
+   COLOUR and TYPE: gunmetal ink, brass for holds, steel blue for wind, signal red for transonic; Barlow Condensed + Barlow
+   LAYOUT: tabs on top; hold readout + reticle first, conditions, then the dope table */
+:root{color-scheme:light dark;--bg:light-dark(#eceee8,#14171a);--card:light-dark(#fbfbf8,#1d2125);--ink:light-dark(#1d2226,#e7e9e4);--mut:light-dark(#5f676d,#9aa3a8);--line:light-dark(#d4d8d0,#2f353a);--brass:light-dark(#a8741a,#d6a24a);--brass2:light-dark(#f1e2c2,#3a2f1a);--steel:light-dark(#35607a,#7fb0cc);--steel2:light-dark(#bcd3e0,#36536a);--red:light-dark(#b3261e,#ff7a70);--good:light-dark(#2f7a4a,#79c995)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
+button.pri{background:var(--brass);border-color:var(--brass);color:#fff}button.ghost{background:none}
+:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+.mut{color:var(--mut)}.small{font-size:13px}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px max(4vw,14px)}
+.top h1{font-size:28px;color:var(--bg);display:flex;align-items:center;gap:10px;margin-right:auto}
+.top nav{display:flex;gap:2px;overflow-x:auto;max-width:100%}
+.top nav a{flex:none;color:var(--bg);text-decoration:none;font-weight:600;padding:10px 14px;border-radius:10px;min-height:44px;display:flex;align-items:center}
+.top nav a[aria-current]{background:var(--brass);color:#fff}
+.banner{background:var(--brass2);padding:8px max(4vw,14px);font-size:14px}
+main{max-width:1240px;margin:0 auto;padding:18px max(4vw,14px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--mut)}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;width:100%;color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
+details.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:14px}
+details.sec>summary{cursor:pointer;padding:14px 16px;font:700 22px/1.1 "Barlow Condensed",sans-serif;list-style:none;display:flex;justify-content:space-between;gap:10px;min-height:44px}
+details.sec>summary::after{content:"+";color:var(--brass)}details.sec[open]>summary::after{content:"–"}
+details.sec>.in{padding:0 16px 16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mut);font-size:13px}th:first-child,td:first-child{text-align:left}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600}
+.empty{text-align:center;padding:36px 18px}
+.pagehead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.pagehead h2{font-size:clamp(30px,5vw,44px)}
+footer{text-align:center;padding:0 16px 28px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 5px}}
+</style>
+<header class="top">
+  <h1><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="#d6a24a" stroke-width="2"/><path d="M13 2v22M2 13h22" stroke="#d6a24a" stroke-width="1.5"/><circle cx="16" cy="18" r="2.6" fill="#ff7a70"/></svg>Dope Lab</h1>
+  <nav aria-label="Sections"><a href="#dope" id="n-dope">Dope</a><a href="#data" id="n-data">True it</a><a href="#profiles" id="n-profiles">Profiles</a></nav>
+</header>
+<div class="banner" id="banner" hidden></div>
+<main id="app"><p class="mut">Loading…</p></main>
+<footer class="small mut">© 2026 Renderbrandt. All rights reserved. Dope Lab is proprietary software. Always confirm holds on target before relying on them.</footer>
+
+<style>
+.hold{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:stretch}
+@media(max-width:700px){.hold{grid-template-columns:1fr}}
+.read{display:grid;gap:12px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big div{background:var(--bg);border-radius:12px;padding:12px}
+.big b{display:block;font:700 clamp(40px,9vw,60px)/1 "Barlow Condensed",sans-serif}
+.big .el b{color:var(--brass)}.big .wd b{color:var(--steel)}
+.dist{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center}
+input[type=range]{min-height:44px;padding:0;accent-color:var(--brass);background:none;border:0}
+.ret{position:relative;min-height:320px;background:var(--bg);border-radius:12px}.ret svg{position:absolute;inset:0;width:100%;height:100%}
+.facts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.status{border-left:6px solid var(--brass);margin-bottom:14px}
+.status b{font-weight:600}
+.trans td{color:var(--red)}
+</style>
+
+<script>
+/* Dope Lab — Copyright (c) 2026 Renderbrandt. All rights reserved. Proprietary; do not copy or redistribute. */
+/*SOLVER*/
+/*MODEL*/
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:null};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const f=(v,d)=>v==null||!Number.isFinite(v)?"–":v.toFixed(d);
+const css=v=>getComputedStyle(document.body).getPropertyValue(v).trim()||"#888";
+const S={profiles:[],vel:[],hits:[],env:{temp:70,pressure:29.92,baro:true,alt:1100,humidity:20,wind:0,clock:3,angle:0},sel:null,dist:600,tbl:{start:100,step:100,end:1000},db:null,uid:null,ready:false,models:{},busy:{}};
+const PF=[["name","Profile name","t"],["caliber","Caliber","t"],["bullet","Bullet","t"],["wt","Weight (gr)","n"],["dia","Diameter (in)","n"],["len","Bullet length (in)","n"],["model","Drag model","s:G7,G1"],["bc","Book BC","n"],["mv","Muzzle velocity (fps)","n"],["mvTemp","MV measured at (°F)","n"],["sens","Temp sensitivity (fps/°F)","n"],["sh","Sight height (in)","n"],["zero","Zero range (yd)","n"],["twist","Twist (1:x in)","n"],["left","Twist direction","s:Right,Left"],["unit","Scope units","s:MIL,MOA"],["click","Click value","n"]];
+const STARTER={name:"6.5 CM 140 ELD-M",caliber:"6.5 Creedmoor",bullet:"Hornady 140 ELD Match",wt:140,dia:.264,len:1.37,model:"G7",bc:.326,mv:2710,mvTemp:59,sens:0,sh:1.5,zero:100,twist:8,left:"Right",unit:"MIL",click:.1};
+const prof=()=>S.profiles.find(p=>p.id===S.sel)||S.profiles[0]||null;
+const pobj=p=>({...p,left:p.left==="Left",wt:num(p.wt),dia:num(p.dia),len:num(p.len),bc:num(p.bc),mv:num(p.mv),sh:num(p.sh)??1.5,zero:num(p.zero)??100,twist:num(p.twist),mvTemp:num(p.mvTemp)??59,sens:num(p.sens)??0});
+const toU=(mil,u)=>u==="MOA"?mil*3.43775:mil;const fromU=(v,u)=>u==="MOA"?v/3.43775:v;
+
+/* ---------- model cache: refits only when data changes ---------- */
+function modelFor(p){const vel=S.vel.filter(v=>v.pid===p.id),hits=S.hits.filter(h=>h.pid===p.id),key=JSON.stringify([p,vel,hits]);const m=S.models[p.id];
+  if(m&&m.key===key)return m;const po=pobj(p),vm=fitVelocity(po,vel);
+  const nm={key,vm,fit:m&&m.fit&&m.hitsKey===JSON.stringify([p,hits,vel])?m.fit:null,hitsKey:JSON.stringify([p,hits,vel]),nh:hits.length};S.models[p.id]=nm;
+  if(!nm.fit){if(!hits.length)nm.fit={ds:1,mvAdj:0,n:0,res:[]};else if(!S.busy[p.id]){S.busy[p.id]=1;setTimeout(()=>{try{nm.fit=fitImpacts(po,vm,hits.map(h=>({...h,yd:num(h.yd)})))}catch(e){nm.fit={ds:1,mvAdj:0,n:0,res:[],err:1}}S.busy[p.id]=0;render()},30)}}
+  return nm}
+function current(p){const m=modelFor(p),po=pobj(p),fit=m.fit||{ds:1,mvAdj:0},e=S.env,mv=m.vm.mvAt(num(e.temp)??59)+(fit.mvAdj||0);
+  return{m,po,fit,mv,g:{...po,mv,dragScale:fit.ds||1},env:{temp:num(e.temp)??59,pressure:num(e.pressure)??29.92,baro:e.baro!==false,alt:num(e.alt)||0,humidity:num(e.humidity)??0},s:{windSpeed:num(e.wind)||0,windClock:num(e.clock)||3,angle:num(e.angle)||0}}}
+function statusHtml(p){const c=current(p),m=c.m,fit=m.fit;const v=m.vm;
+  const vtxt=v.src==="chrono"?`MV <b class="num">${Math.round(c.mv)} fps</b> at ${esc(f(c.env.temp,0))}°F, from ${v.n} chrono session${v.n>1?"s":""}${v.learnedSens?` · learned ${f(v.sens,2)} fps/°F`:""}`:`MV <b class="num">${Math.round(c.mv)} fps</b> from the profile${fit&&fit.mvAdj?` (adjusted ${fit.mvAdj>0?"+":""}${Math.round(fit.mvAdj)} by impacts)`:""}`;
+  const btxt=!fit?`<span class="mut">Updating the model…</span>`:fit.n?`BC ${esc(p.model)} <b class="num">${f(num(p.bc)/fit.ds,3)}</b> trued from ${fit.n} impact${fit.n>1?"s":""} out to ${fit.maxYd} yd · fits within <b class="num">${f(toU(fit.rms,p.unit),2)} ${esc(p.unit)}</b>`:`BC ${esc(p.model)} <b class="num">${f(num(p.bc),3)}</b> from the box — not trued yet`;
+  const lvl=!fit?0:(fit.n>=3&&fit.maxYd>=600)?3:fit.n?2:v.src==="chrono"?1:0;const L=[["Book data","var(--line)"],["Velocity trued","var(--steel2)"],["Partly trued","var(--brass2)"],["Trued","var(--good)"]][lvl];
+  return`<section class="card status"><div class="row" style="justify-content:space-between"><span class="pill" style="background:${L[1]};${lvl===3?"color:#fff":""}">${L[0]}</span><a href="#data" class="small">Add data to true it →</a></div><div style="margin-top:8px">${vtxt}</div><div>${btxt}</div></section>`}
+
+/* ---------- views ---------- */
+function profSel(){return S.profiles.length>1?`<label style="max-width:360px">Profile<select id="psel">${S.profiles.map(p=>`<option value="${esc(p.id)}"${p.id===(prof()||{}).id?" selected":""}>${esc(p.name)}</option>`).join("")}</select></label>`:""}
+function bindSel(){const s=$("#psel");if(s)s.onchange=()=>{S.sel=s.value;saveEnv();render()}}
+function noProfile(){$("#app").innerHTML=`<div class="card empty"><h2 style="font-size:36px">Set up a rifle and load</h2><p class="mut">A profile holds your bullet, BC, velocity, sight height and zero. Start from a 6.5 Creedmoor 140 ELD-M example and change it to match yours.</p><a href="#profiles"><button class="pri" type="button">Create a profile</button></a></div>`}
+
+function vDope(){const p=prof();if(!p)return noProfile();const c=current(p),u=p.unit||"MIL",click=num(p.click)||(u==="MIL"?.1:.25),e=S.env;
+  $("#app").innerHTML=`<div class="pagehead"><div><h2>${esc(p.name)}</h2><div class="mut">${esc([p.caliber,p.bullet].filter(Boolean).join(" · "))}</div></div>${profSel()}</div>${statusHtml(p)}
+  <section class="hold"><div class="card read"><div class="dist"><label>Distance (yd)<input id="dn" inputmode="numeric" value="${esc(S.dist)}"></label><input type="range" id="dr" min="100" max="1500" step="25" value="${esc(S.dist)}" aria-label="Distance"></div>
+   <div class="big"><div class="el"><span class="mut small">Elevation · dial up</span><b class="num" id="oEl">–</b><span class="small mut" id="oElc"></span></div><div class="wd"><span class="mut small">Wind · hold</span><b class="num" id="oWd">–</b><span class="small mut" id="oWdc"></span></div></div>
+   <div class="facts" id="facts"></div></div><div class="card ret"><svg id="ret" role="img" aria-label="Reticle with hold point"></svg></div></section>
+  <details class="sec" open><summary>Conditions</summary><div class="in"><div class="grid">
+   <label>Temperature (°F)<input data-e="temp" inputmode="decimal" value="${esc(e.temp)}"></label><label>Pressure (inHg)<input data-e="pressure" inputmode="decimal" value="${esc(e.pressure)}"></label>
+   <label>Pressure type<select data-e="baro"><option value="1"${e.baro!==false?" selected":""}>Weather report (sea-level)</option><option value="0"${e.baro===false?" selected":""}>Station (absolute)</option></select></label>
+   <label>Altitude (ft)<input data-e="alt" inputmode="decimal" value="${esc(e.alt)}"></label><label>Humidity (%)<input data-e="humidity" inputmode="decimal" value="${esc(e.humidity)}"></label>
+   <label>Wind (mph)<input data-e="wind" inputmode="decimal" value="${esc(e.wind)}"></label><label>Wind from<select data-e="clock">${[12,1,2,3,4,5,6,7,8,9,10,11].map(h=>`<option value="${h}"${+e.clock===h?" selected":""}>${h} o'clock</option>`).join("")}</select></label>
+   <label>Shot angle (°)<input data-e="angle" inputmode="decimal" value="${esc(e.angle)}"></label></div>
+   <p class="small mut" style="margin:10px 0 0">Altitude only matters with a weather-report pressure. With station pressure from a Kestrel or barometer, it's already included.</p></div></details>
+  <details class="sec" open><summary>Dope card</summary><div class="in"><div class="row"><label style="width:110px">From (yd)<input id="ts" inputmode="numeric" value="${S.tbl.start}"></label><label style="width:110px">Step (yd)<input id="tp" inputmode="numeric" value="${S.tbl.step}"></label><label style="width:110px">To (yd)<input id="te" inputmode="numeric" value="${S.tbl.end}"></label></div>
+   <div class="scroll" style="margin-top:12px"><table id="tbl"></table></div><p class="small mut">Red rows are close to transonic (under Mach 1.2), where predictions get less certain.</p></div></details>`;
+  const draw=()=>{const d=Math.max(25,Math.min(2500,num($("#dn").value)||S.dist));S.dist=d;const r=solve(c.g,c.env,{...c.s,maxRange:d,start:d,step:d}).rows[0];if(!r)return;
+    const el=toU(r.dropMil,u),wc=-toU(r.windMil,u);$("#oEl").textContent=f(el,u==="MIL"?1:1);$("#oElc").textContent=`${u} · ${Math.round(el/click)} clicks`;
+    $("#oWd").textContent=(Math.abs(wc)<.05?"0.0":f(Math.abs(wc),1)+(wc>0?" R":" L"));$("#oWdc").textContent=`${u} into the wind${r.spinIn?" · incl. spin drift":""}`;
+    $("#facts").innerHTML=[["Velocity",Math.round(r.vel)+" fps"],["Mach",f(r.mach,2)],["Energy",r.energy?Math.round(r.energy)+" ft-lb":"–"],["Flight time",f(r.tof,2)+" s"],["Drop",f(-r.dropIn,1)+" in"]].map(([a,b])=>`<span><span class="mut">${a}</span> <b class="num">${esc(b)}</b></span>`).join("")+(r.mach<1.2?`<span style="color:var(--red);font-weight:600">Near transonic</span>`:"");
+    reticle(el,wc,u)};
+  const table=()=>{S.tbl={start:num($("#ts").value)||100,step:Math.max(10,num($("#tp").value)||100),end:Math.min(2500,num($("#te").value)||1000)};
+    const rows=solve(c.g,c.env,{...c.s,maxRange:S.tbl.end,start:S.tbl.start,step:S.tbl.step}).rows;
+    $("#tbl").innerHTML=`<thead><tr><th>Yd</th><th>Elev ${esc(u)}</th><th>Clicks</th><th>Wind ${esc(u)}</th><th>Fps</th><th>Ft-lb</th></tr></thead><tbody>${rows.map(r=>{const el=toU(r.dropMil,u),wc=-toU(r.windMil,u);
+      return`<tr class="${r.mach<1.2?"trans":""}"><td class="num"><b>${r.yd}</b></td><td class="num">${f(el,1)}</td><td class="num">${Math.round(el/click)}</td><td class="num">${Math.abs(wc)<.05?"0.0":f(Math.abs(wc),1)+(wc>0?" R":" L")}</td><td class="num">${Math.round(r.vel)}</td><td class="num">${r.energy?Math.round(r.energy):"–"}</td></tr>`}).join("")}</tbody>`};
+  $("#dn").oninput=()=>{$("#dr").value=$("#dn").value;draw()};$("#dr").oninput=()=>{$("#dn").value=$("#dr").value;draw()};
+  ["#ts","#tp","#te"].forEach(s=>$(s).onchange=table);
+  document.querySelectorAll("[data-e]").forEach(i=>i.onchange=()=>{const k=i.dataset.e;S.env[k]=k==="baro"?i.value==="1":num(i.value);saveEnv();vDope()});
+  bindSel();draw();table();new ResizeObserver(()=>reticle(S._ret[0],S._ret[1],S._ret[2])).observe($("#ret"))}
+
+function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;
+  const span=Math.max(4,Math.ceil(Math.max(el+1.5,Math.abs(wc)*2+1))),unit=u==="MOA"?2:1,maxU=u==="MOA"?Math.max(8,span):span;
+  const sc=(H-40)/(maxU+1.5),cx=W/2,cy=20+sc*1;let s=`<rect width="${W}" height="${H}" fill="none"/>`;const ink=css("--ink"),mut=css("--mut");
+  s+=`<line x1="10" x2="${W-10}" y1="${cy}" y2="${cy}" stroke="${ink}" stroke-width="1.5"/><line x1="${cx}" x2="${cx}" y1="6" y2="${H-6}" stroke="${ink}" stroke-width="1.5"/>`;
+  for(let v=unit;v<=maxU;v+=unit){const y=cy+v*sc,big=u==="MOA"?v%4===0:v%2===0;s+=`<line x1="${cx-(big?14:7)}" x2="${cx+(big?14:7)}" y1="${y}" y2="${y}" stroke="${ink}"/>`;if(big)s+=`<text x="${cx+18}" y="${y+4}" font-size="11" fill="${mut}">${v}</text>`}
+  for(let v=unit;v*sc<W/2-12;v+=unit)for(const sgn of[-1,1]){const x=cx+sgn*v*sc;s+=`<line x1="${x}" x2="${x}" y1="${cy-6}" y2="${cy+6}" stroke="${ink}"/>`}
+  const hx=cx+wc*sc,hy=cy+el*sc;s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2"/>`;
+  s+=`<text x="12" y="${H-12}" font-size="12" fill="${mut}">FFP reticle · ${esc(u)} · hold on the red dot</text>`;sv.innerHTML=s}
+
+function vData(){const p=prof();if(!p)return noProfile();const u=p.unit||"MIL",c=current(p),fit=c.m.fit,vel=S.vel.filter(v=>v.pid===p.id).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),hits=S.hits.filter(h=>h.pid===p.id).sort((a,b)=>num(a.yd)-num(b.yd)),e=S.env;
+  const res=id=>fit&&fit.res?fit.res.find(r=>r.id===id):null;
+  $("#app").innerHTML=`<div class="pagehead"><div><h2>True it</h2><div class="mut">Every chrono session and every confirmed impact makes ${esc(p.name)} more accurate.</div></div>${profSel()}</div>${statusHtml(p)}
+  <div class="card small" style="margin-bottom:14px"><b>What helps most:</b> chrono sessions on days with different temperatures (teaches temperature sensitivity), and confirmed impacts at 600 yd and beyond (trues the BC). Log the elevation that actually centered a group, not a single shot.</div>
+  <details class="sec" open><summary>Chrono sessions (${vel.length})</summary><div class="in"><form id="vf" class="grid"><label>Date<input name="date" type="date" value="${today()}"></label><label>Average (fps)<input name="avg" inputmode="decimal" required></label><label>SD (fps)<input name="sd" inputmode="decimal"></label><label>Shots<input name="n" inputmode="numeric" value="5"></label><label>Temp (°F)<input name="temp" inputmode="decimal" value="${esc(e.temp)}" required></label><button class="pri" type="submit" style="align-self:end">Add session</button></form>
+   ${vel.length?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Avg</th><th>SD</th><th>Shots</th><th>Temp</th><th></th></tr></thead><tbody>${vel.map(v=>`<tr><td class="num">${esc(v.date)}</td><td class="num">${esc(v.avg)}</td><td class="num">${esc(v.sd??"–")}</td><td class="num">${esc(v.n??"–")}</td><td class="num">${esc(v.temp)}°</td><td><button type="button" class="ghost" data-dv="${esc(v.id)}">Remove</button></td></tr>`).join("")}</tbody></table></div>`:""}
+   <p class="small mut">Paste averages from Load Ladder or your chronograph. Temperature sensitivity is learned once sessions span 15°F or more.</p></div></details>
+  <details class="sec" open><summary>Confirmed impacts (${hits.length})</summary><div class="in"><form id="hf" class="grid"><label>Distance (yd)<input name="yd" inputmode="numeric" required></label><label>Elevation that hit (${esc(u)})<input name="el" inputmode="decimal" required></label><label>Shots in group<input name="shots" inputmode="numeric" value="3"></label><label>Date<input name="date" type="date" value="${today()}"></label>
+   <label>Temp (°F)<input name="temp" inputmode="decimal" value="${esc(e.temp)}"></label><label>Pressure (inHg)<input name="pressure" inputmode="decimal" value="${esc(e.pressure)}"></label><label>Pressure type<select name="baro"><option value="1"${e.baro!==false?" selected":""}>Weather report</option><option value="0"${e.baro===false?" selected":""}>Station</option></select></label><label>Altitude (ft)<input name="alt" inputmode="decimal" value="${esc(e.alt)}"></label><label>Humidity (%)<input name="humidity" inputmode="decimal" value="${esc(e.humidity)}"></label><label>Shot angle (°)<input name="angle" inputmode="decimal" value="${esc(e.angle)}"></label>
+   <button class="pri" type="submit" style="align-self:end">Add impact</button></form><p class="small mut">Conditions start from today's settings on the Dope tab. Change them if the impact was on another day.</p>
+   ${hits.length?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Yd</th><th>Date</th><th>Hit ${esc(u)}</th><th>Box said</th><th>Model says</th><th>Off by</th><th></th></tr></thead><tbody>${hits.map(h=>{const r=res(h.id);return`<tr><td class="num"><b>${esc(h.yd)}</b></td><td class="num">${esc(h.date||"")}</td><td class="num">${f(toU(num(h.mil),u),2)}</td><td class="num">${r?f(toU(r.book,u),2):num(h.yd)<150?"zero range":"…"}</td><td class="num">${r?f(toU(r.pred,u),2):"…"}</td><td class="num">${r?f(toU(r.err,u),2):"–"}</td><td><button type="button" class="ghost" data-dh="${esc(h.id)}">Remove</button></td></tr>`}).join("")}</tbody></table></div><p class="small mut">"Box said" is the untrued prediction. "Model says" is after truing. Impacts closer than 150 yd don't affect the fit.</p>`:""}</div></details>`;
+  $("#vf").onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(ev.target);await save("vel",{id:uid(),pid:p.id,date:fd.get("date"),avg:num(fd.get("avg")),sd:num(fd.get("sd")),n:num(fd.get("n")),temp:num(fd.get("temp"))});vData()};
+  $("#hf").onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(ev.target),el=num(fd.get("el"));await save("hits",{id:uid(),pid:p.id,yd:num(fd.get("yd")),mil:fromU(el,u),unit:u,shots:num(fd.get("shots")),date:fd.get("date"),
+    env:{temp:num(fd.get("temp")),pressure:num(fd.get("pressure")),baro:fd.get("baro")==="1",alt:num(fd.get("alt")),humidity:num(fd.get("humidity")),angle:num(fd.get("angle"))||0}});vData()};
+  const two=(sel,col)=>document.querySelectorAll(sel).forEach(b=>{let a=false;b.onclick=async()=>{if(!a){a=true;b.textContent="Tap to confirm";return}await del(col,b.dataset.dv||b.dataset.dh)}});two("[data-dv]","vel");two("[data-dh]","hits");bindSel()}
+
+function vProfiles(){const p=S.editP!==undefined?S.editP:(S.profiles.length?null:{...STARTER});
+  $("#app").innerHTML=`<div class="pagehead"><h2>Profiles</h2>${p?"":`<button class="pri" type="button" id="newp">New profile</button>`}</div>
+  ${S.profiles.length?`<div class="card" style="margin-bottom:14px"><div class="scroll"><table><thead><tr><th>Profile</th><th>BC</th><th>MV</th><th>Zero</th><th>Data</th><th></th></tr></thead><tbody>${S.profiles.map(q=>`<tr><td><b>${esc(q.name)}</b><div class="small mut">${esc(q.bullet||"")}</div></td><td class="num">${esc(q.model)} ${esc(q.bc)}</td><td class="num">${esc(q.mv)}</td><td class="num">${esc(q.zero)} yd</td><td class="num">${S.vel.filter(v=>v.pid===q.id).length} chrono · ${S.hits.filter(h=>h.pid===q.id).length} hits</td><td><button type="button" class="ghost" data-ep="${esc(q.id)}">Edit</button></td></tr>`).join("")}</tbody></table></div></div>`:""}
+  ${p?`<form id="pf" class="card"><h3 style="font-size:24px;margin-bottom:6px">${p.id?"Edit profile":"New profile"}</h3>${!p.id&&!S.profiles.length?`<p class="small mut" style="margin-top:0">Filled with example values for a 6.5 Creedmoor 140 ELD-M. Check BC and velocity against your own bullet and chronograph.</p>`:""}
+   <div class="grid">${PF.map(([k,l,t])=>t.startsWith("s:")?`<label>${l}<select name="${k}">${t.slice(2).split(",").map(o=>`<option${o===String(p[k]??"")?" selected":""}>${o}</option>`).join("")}</select></label>`:`<label>${l}<input name="${k}"${t==="n"?' inputmode="decimal"':""} value="${esc(p[k]??"")}"${k==="name"||k==="bc"||k==="mv"?" required":""}></label>`).join("")}</div>
+   <p class="small mut">Bullet length and twist turn on spin drift. Temperature sensitivity can stay 0: chrono sessions at different temperatures will learn it.</p>
+   <div class="row"><button class="pri" type="submit">Save profile</button>${S.profiles.length?`<button type="button" class="ghost" id="cancelp">Cancel</button>`:""}${p.id?`<button type="button" class="ghost" id="delp" style="color:var(--red)">Delete profile</button>`:""}</div></form>`:""}`;
+  if($("#newp"))$("#newp").onclick=()=>{S.editP={...STARTER,name:""};vProfiles()};
+  document.querySelectorAll("[data-ep]").forEach(b=>b.onclick=()=>{S.editP={...S.profiles.find(q=>q.id===b.dataset.ep)};vProfiles()});
+  if(!p)return;if($("#cancelp"))$("#cancelp").onclick=()=>{S.editP=undefined;vProfiles()};
+  if($("#delp")){let a=false;$("#delp").onclick=async()=>{if(!a){a=true;$("#delp").textContent="Deletes its data too. Tap again";return}for(const v of S.vel.filter(v=>v.pid===p.id))await del("vel",v.id,1);for(const h of S.hits.filter(h=>h.pid===p.id))await del("hits",h.id,1);await del("profiles",p.id);S.editP=undefined;vProfiles()}}
+  $("#pf").onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(ev.target),o={id:p.id||uid()};for(const[k,,t]of PF){const v=fd.get(k);o[k]=t==="n"?num(v):v}await save("profiles",o);S.sel=o.id;S.editP=undefined;saveEnv();location.hash="dope";render()}}
+
+/* ---------- storage ---------- */
+const col=n=>S.db.collection("data/users/"+S.uid+"/lists/"+n);
+async function save(n,o){const a=S[n],i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o);if(S.db)try{await col(n).doc(o.id).set(JSON.parse(JSON.stringify(o)))}catch(e){banner("Couldn't save just now. It's kept on screen until you reload.")}}
+async function del(n,id,quiet){const a=S[n],i=a.findIndex(x=>x.id===id);if(i>=0)a.splice(i,1);if(S.db)try{await col(n).doc(id).delete()}catch(e){banner("Couldn't delete that just now.")}if(!quiet)render()}
+let envT=null;function saveEnv(){clearTimeout(envT);envT=setTimeout(()=>{if(S.db)col("settings").doc("env").set(JSON.parse(JSON.stringify({...S.env,sel:S.sel,dist:S.dist,tbl:S.tbl}))).catch(()=>{})},600)}
+function banner(t){const b=$("#banner");b.textContent=t;b.hidden=!t}
+function render(force){const h=location.hash.slice(1)||"dope";for(const k of["dope","data","profiles"]){const a=$("#n-"+k);if(k===h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
+  if(!S.ready)return;const ae=document.activeElement;if(!force&&ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)&&ae.closest("form"))return;
+  if(h==="data")vData();else if(h==="profiles")vProfiles();else vDope()}
+addEventListener("hashchange",()=>{S.editP=undefined;render(true)});
+(async()=>{const timer=setTimeout(()=>{if(!S.ready){banner("Still connecting to your saved data… you can keep working.");S.ready=true;render()}},10000);
+  let db=null,user=null;try{[db,user]=await Promise.all([claude.use("db"),claude.use("user")])}catch(e){}
+  if(db&&user)try{S.uid=await user.id()}catch(e){}
+  if(!db||!S.uid){clearTimeout(timer);banner("Not signed in, so nothing here will be saved. Open it in Claude while signed in to keep your data.");S.ready=true;render();return}
+  S.db=db;const need=["profiles","vel","hits"];let got=0;const ok=()=>{if(++got>=need.length+1&&!S.ready){clearTimeout(timer);S.ready=true;banner("")}render()};
+  for(const n of need){let first=true;col(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({...d.data()}));if(first){first=false;ok()}else render()},()=>{if(first){first=false;ok()}})}
+  col("settings").doc("env").get().then(s=>{if(s.exists){const d={...s.data()};if(d.sel)S.sel=d.sel;if(d.dist)S.dist=d.dist;if(d.tbl)S.tbl=d.tbl;delete d.sel;delete d.dist;delete d.tbl;Object.assign(S.env,d)}ok()},()=>ok())})();
+render();
+}
+</script>
+</body>
+</html>
