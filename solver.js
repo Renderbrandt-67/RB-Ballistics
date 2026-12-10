@@ -16,8 +16,9 @@ function solve(g,e,s){const ft=.3048,yd=.9144,inch=.0254,tab=g.model==="G1"?G1:G
   const wx=-wmps*Math.cos(wa),wz=-wmps*Math.sin(wa); // headwind component along -x, crosswind blowing toward -z(left) when from right
   const fly=(elev,maxX,withWind,cb)=>{let x=0,y=-sh,z=0,vx=mv*Math.cos(elev),vy=mv*Math.sin(elev),vz=0,t=0;const dt=s.dt||.0005;
     const gx=-gr*Math.sin(ang),gy=-gr*Math.cos(ang);
+    const Om=7.292115e-5,cor=withWind&&Number.isFinite(s.lat)&&Number.isFinite(s.az),la=(s.lat||0)*Math.PI/180,A=(s.az||0)*Math.PI/180,Ox=Om*Math.cos(la)*Math.cos(A),Oy=Om*Math.sin(la),Oz=-Om*Math.cos(la)*Math.sin(A);
     while(x<maxX&&t<10){const rx=vx-(withWind?wx:0),ry=vy,rz=vz-(withWind?wz:0),vr=Math.hypot(rx,ry,rz),kk=k(vr)*vr;
-      const ax=-kk*rx+gx,ay=-kk*ry+gy,az=-kk*rz;const px=x;x+=vx*dt+.5*ax*dt*dt;y+=vy*dt+.5*ay*dt*dt;z+=vz*dt+.5*az*dt*dt;vx+=ax*dt;vy+=ay*dt;vz+=az*dt;t+=dt;
+      let ax=-kk*rx+gx,ay=-kk*ry+gy,az=-kk*rz;if(cor){ax-=2*(Oy*vz-Oz*vy);ay-=2*(Oz*vx-Ox*vz);az-=2*(Ox*vy-Oy*vx)}const px=x;x+=vx*dt+.5*ax*dt*dt;y+=vy*dt+.5*ay*dt*dt;z+=vz*dt+.5*az*dt*dt;vx+=ax*dt;vy+=ay*dt;vz+=az*dt;t+=dt;
       if(cb)cb(px,x,y,z,vx,vy,vz,t)}return{x,y,z,t}};
   // zero: level fire, no wind, find elev so y=0 at zero range
   const zr=(g.zero||100)*yd;const gz=gx0=>{let lo=-0.01,hi=0.05;for(let i=0;i<50;i++){const m=(lo+hi)/2,r=fly(m,zr,false);if(r.y>0)hi=m;else lo=m}return(lo+hi)/2};

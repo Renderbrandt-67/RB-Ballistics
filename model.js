@@ -7,7 +7,7 @@ function fitVelocity(p,vel){const pts=vel.filter(v=>Number.isFinite(v.avg)&&Numb
   if(pts.length>=2&&span>=15){const sxx=pts.reduce((a,q)=>a+q.w*(q.x-mx)**2,0);b=pts.reduce((a,q)=>a+q.w*(q.x-mx)*(q.y-my),0)/sxx;b=Math.max(-4,Math.min(4,b));learned=true}
   const shots=pts.reduce((a,q)=>a+q.w,0);return{mvAt:t=>my+b*(t-mx),src:"chrono",sens:b,learnedSens:learned,n:pts.length,shots,meanT:mx,span}}
 /* Predicted elevation (mil, positive = up) for one observation */
-function predict(p,mv,ds,o){const e=o.env||{};const r=solve({...p,mv,dragScale:ds},{temp:e.temp??59,pressure:e.pressure??29.92,baro:e.baro!==false,alt:e.alt||0,humidity:e.humidity??0},{maxRange:o.yd,start:o.yd,step:o.yd,angle:e.angle||0,dt:.001});
+function predict(p,mv,ds,o){const e=o.env||{};const r=solve({...p,mv,dragScale:ds},{temp:e.temp??59,pressure:e.pressure??29.92,baro:e.baro!==false,alt:e.alt||0,humidity:e.humidity??0},{maxRange:o.yd,start:o.yd,step:o.yd,angle:e.angle||0,lat:e.lat??undefined,az:e.az??undefined,dt:.001});
   return r.rows.length?r.rows[0].dropMil:null}
 function golden(f,a,b,it){const g=(Math.sqrt(5)-1)/2;let c=b-g*(b-a),d=a+g*(b-a),fc=f(c),fd=f(d);for(let i=0;i<it;i++){if(fc<fd){b=d;d=c;fd=fc;c=b-g*(b-a);fc=f(c)}else{a=c;c=d;fc=fd;d=a+g*(b-a);fd=f(d)}}return(a+b)/2}
 /* Fit drag scale (and MV when no chrono data) to observed impacts */
