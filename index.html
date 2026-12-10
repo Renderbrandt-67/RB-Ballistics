@@ -185,7 +185,7 @@ function noProfile(){$("#app").innerHTML=`<div class="card empty"><h2 style="fon
 function vDope(){const p=prof();if(!p)return noProfile();const c=current(p),u=p.unit||"MIL",click=num(p.click)||(u==="MIL"?.1:.25),e=S.env;
   $("#app").innerHTML=`<div class="pagehead"><div><h2>${esc(p.name)}</h2><div class="mut">${esc([p.caliber,p.bullet].filter(Boolean).join(" · "))}</div></div>${profSel()}</div>${statusHtml(p)}
   <section class="hold"><div class="card read"><div class="dist"><label>Distance (yd)<input id="dn" inputmode="numeric" value="${esc(S.dist)}"></label><input type="range" id="dr" min="100" max="1500" step="25" value="${esc(S.dist)}" aria-label="Distance"></div>
-   <div class="big"><div class="el"><span class="mut small">Elevation · dial up</span><b class="num" id="oEl">–</b><span class="small mut" id="oElc"></span></div><div class="wd"><span class="mut small">Wind · hold</span><b class="num" id="oWd">–</b><span class="small mut" id="oWdc"></span></div></div>
+   <div class="big"><div class="el"><span class="mut small">Elevation</span><b class="num" id="oEl">–</b><span class="small mut" id="oElc"></span></div><div class="wd"><span class="mut small">Wind · hold</span><b class="num" id="oWd">–</b><span class="small mut" id="oWdc"></span></div></div>
    <div class="facts" id="facts"></div></div><div class="card" style="display:grid;gap:8px;grid-template-rows:auto 1fr"><label style="grid-template-columns:auto 1fr;align-items:center;gap:10px">Reticle<select id="rsel">${RET.map(([k,l])=>`<option value="${k}"${(p.ret||"std")===k?" selected":""}>${l}</option>`).join("")}</select></label><div class="ret"><svg id="ret" role="img" aria-label="Reticle with hold point"></svg></div></div></section>
   <details class="sec" open><summary>Conditions</summary><div class="in"><div class="grid">
    <label>Temperature (°F)<input data-e="temp" inputmode="decimal" value="${esc(e.temp)}"></label><label>Pressure (inHg)<input data-e="pressure" inputmode="decimal" value="${esc(e.pressure)}"></label>
@@ -197,7 +197,7 @@ function vDope(){const p=prof();if(!p)return noProfile();const c=current(p),u=p.
   <details class="sec" open><summary>Dope card</summary><div class="in"><div class="row"><label style="width:110px">From (yd)<input id="ts" inputmode="numeric" value="${S.tbl.start}"></label><label style="width:110px">Step (yd)<input id="tp" inputmode="numeric" value="${S.tbl.step}"></label><label style="width:110px">To (yd)<input id="te" inputmode="numeric" value="${S.tbl.end}"></label></div>
    <div class="scroll" style="margin-top:12px"><table id="tbl"></table></div><p class="small mut">Red rows are close to transonic (under Mach 1.2), where predictions get less certain.</p></div></details>`;
   const draw=()=>{const d=Math.max(25,Math.min(2500,num($("#dn").value)||S.dist));S.dist=d;const r=solve(c.g,c.env,{...c.s,maxRange:d,start:d,step:d}).rows[0];if(!r)return;
-    const el=toU(r.dropMil,u),wc=-toU(r.windMil,u);$("#oEl").textContent=f(el,u==="MIL"?1:1);$("#oElc").textContent=`${u} · ${Math.round(el/click)} clicks`;
+    const el=toU(r.dropMil,u),wc=-toU(r.windMil,u);$("#oEl").textContent=f(Math.abs(el),1)+(el<-.05?" D":"");$("#oElc").textContent=`${u} · ${Math.round(Math.abs(el)/click)} clicks ${el<-.05?"down, or hold under":"up"}`;
     $("#oWd").textContent=(Math.abs(wc)<.05?"0.0":f(Math.abs(wc),1)+(wc>0?" R":" L"));$("#oWdc").textContent=`${u} into the wind${r.spinIn?" · incl. spin drift":""}`;
     $("#facts").innerHTML=[["Velocity",Math.round(r.vel)+" fps"],["Mach",f(r.mach,2)],["Energy",r.energy?Math.round(r.energy)+" ft-lb":"–"],["Flight time",f(r.tof,2)+" s"],["Drop",f(-r.dropIn,1)+" in"]].map(([a,b])=>`<span><span class="mut">${a}</span> <b class="num">${esc(b)}</b></span>`).join("")+(r.mach<1.2?`<span style="color:var(--red);font-weight:600">Near transonic</span>`:"");
     reticle(el,wc,u)};
@@ -217,7 +217,7 @@ function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;cons
   if(st==="ghostm")return ghost(sv,W,H,u==="MOA"?el/3.43775:el,u==="MOA"?wc/3.43775:wc,true);
   /* Every size below is in reticle units (G = 1 MIL or 2 MOA) times the scale, so the whole reticle zooms as one picture, like a real FFP reticle. */
   const moa=u==="MOA",G=moa?2:1,EPS=1e-6,M=(x,m)=>Math.abs(x/m-Math.round(x/m))<EPS;
-  const Ru=st==="lpvo"?5*G:0,span=Math.max(st==="lpvo"?7*G:4*G,Math.max(el+1.5*G,Math.abs(wc)*2+G)),top=st==="lpvo"?Ru+.6*G:1*G;
+  const Ru=st==="lpvo"?5*G:0,span=Math.max(st==="lpvo"?7*G:4*G,Math.max(el+1.5*G,Math.abs(wc)*2+G)),top=Math.max(st==="lpvo"?Ru+.6*G:1*G,-el+1.5*G);
   const sc=(H-34)/(span+top),cx=W/2,cy=10+top*sc,X=v=>cx+v*sc,Y=v=>cy+v*sc,k=G*sc;
   const ink=css("--ink"),mut=css("--mut"),lw=.035*k,fs=.42*k;let s="",T="";const labs=[];
   const L=(x1,y1,x2,y2,w)=>`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${ink}" stroke-width="${(w||1)*lw}"/>`;
@@ -226,6 +226,7 @@ function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;cons
   const D=(x,y,r)=>free(X(x),Y(y),r*k)?`<circle cx="${X(x)}" cy="${Y(y)}" r="${r*k}" fill="${ink}"/>`:"";
   const halfW=(W/2)/sc,fineStep=st==="fine"?(moa?.5:.2):G;
   // numbers first (tree: left of the post, others: right), marks then avoid them
+  for(let v=2*G;v<=top-G+EPS;v+=2*G)T+=st==="tree"?lab(-.56*G,-v+fs*.35/sc,v,"end"):lab(.55*G,-v+fs*.35/sc,v);
   for(let v=2*G;v<=span+EPS;v+=2*G){const y=v+fs*.35/sc;T+=st==="tree"?lab(-.56*G,y,v,"end"):st==="lpvo"&&v<Ru?lab(.35*G,y,v):lab(.55*G,y,v)}
   if(st==="lpvo"){const R=Ru*sc;s+=`<path d="M ${cx-R*Math.sin(.55)} ${cy+R*Math.cos(.55)} A ${R} ${R} 0 1 1 ${cx+R*Math.sin(.55)} ${cy+R*Math.cos(.55)}" fill="none" stroke="${ink}" stroke-width="${.09*k}"/><circle cx="${cx}" cy="${cy}" r="${.12*k}" fill="${ink}"/>`;
     const post=Ru+.6*G;s+=L(-halfW,0,-post,0,8)+L(post,0,halfW,0,8)+L(0,Ru+.15*G,0,span+top,1.4);
@@ -233,6 +234,7 @@ function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;cons
     for(let v=G;v<=span+EPS;v+=G){const h=v>Ru?.3*G:.15*G;s+=L(-h,v,h,v)}}
   else{s+=L(-halfW,0,halfW,0,1.3)+L(0,-top,0,span+top,1.3);
     for(let v=fineStep;v<=span+EPS;v+=fineStep){const maj=M(v,G),num=M(v,2*G),h=maj?(num?.45:.3)*G:.12*G;s+=L(-h,v,h,v)}
+    for(let v=fineStep;v<=top+EPS;v+=fineStep){const maj=M(v,G),num=M(v,2*G),h=maj?(num?.45:.3)*G:.12*G;s+=L(-h,-v,h,-v)}
     for(let v=fineStep;v<=halfW;v+=fineStep){const maj=M(v,G),h=maj?(M(v,2*G)?.3:.22)*G:.1*G;for(const g of[-1,1])s+=L(g*v,-h,g*v,h)}
     if(st==="tree")for(let v=G;v<=span+EPS;v+=G){const w=Math.min(halfW,G*(1+Math.floor(v/G*.7)));for(let h=G;h<=w+EPS;h+=G)for(const g of[-1,1])s+=D(g*h,v,.075);
       for(let h=G/2;h<=w;h+=G)for(const g of[-1,1])s+=D(g*h,v,.04)}
@@ -250,7 +252,7 @@ const GP={MOA:(()=>{const r=(a,b,s)=>{const o=[];for(let v=a;v<=b+1e-9;v+=s)o.pu
   hT:r(.2,6,.2).concat(r(6.1,8,.1)),upT:r(.2,6,.2).concat(r(6.1,8,.1)),dnT:r(.2,1,.2).concat(r(1.5,8,.5)),
   rows:[[-2,2],[-1,2],[1,2],[2,3],[3,3],[4,4],[5,4],[6,5],[7,5],[8,6]],start:.4,step:.2,col:4,colY:r(.4,4,.2),extra:[[1,[3,5]],[2,[5]],[3,[5]],[4,[5]],[5,[5]]]}})()};
 function ghost(sv,W,H,el,wc,mil){const C=GP[mil?"MIL":"MOA"],ink=css("--ink"),mut=css("--mut"),bg=css("--card"),EPS=1e-6,M=(x,m)=>Math.abs(x/m-Math.round(x/m))<EPS,q=C.big/4;
-  const top=5*q,span=Math.max(14*q,Math.max(el+3*q,Math.abs(wc)*2+3*q)),sc=(H-30)/(span+top),cx=W/2,cy=8+top*sc,X=u=>cx+u*sc,Y=v=>cy+v*sc;
+  const top=Math.max(5*q,-el+3*q),span=Math.max(el<0?6*q:14*q,Math.max(el+3*q,Math.abs(wc)*2+3*q)),sc=(H-30)/(span+top),cx=W/2,cy=8+top*sc,X=u=>cx+u*sc,Y=v=>cy+v*sc;
   let s="",T="";const lw=.12*q*sc;const L=(x1,y1,x2,y2,w)=>`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${ink}" stroke-width="${(w||1)*lw}"/>`;
   const fs=.8*q*sc,labs=[];const lab=(u,v,txt,anchor)=>{const w=String(txt).length*fs*.6+.15*q*sc,x=X(u),y=Y(v),x0=anchor==="middle"?x-w/2:x-2;labs.push([x0,y-fs,x0+w,y+3]);return`<text x="${x}" y="${y}" font-size="${fs}" fill="${ink}"${anchor?` text-anchor="${anchor}"`:""}>${txt}</text>`};
   const free=(x,y,r)=>!labs.some(b=>x+r>b[0]&&x-r<b[2]&&y+r>b[1]&&y-r<b[3]);
