@@ -211,9 +211,10 @@ function vDope(){const p=prof();if(!p)return noProfile();const c=current(p),u=p.
   $("#rsel").onchange=async e=>{await save("profiles",{...p,ret:e.target.value});reticle(...S._ret)};
   bindSel();draw();table();new ResizeObserver(()=>reticle(S._ret[0],S._ret[1],S._ret[2])).observe($("#ret"))}
 
-const RET=[["std","Standard hash"],["fine","Fine hash"],["tree","Christmas tree"],["lpvo","LPVO horseshoe"],["ghost","Ramus X2 Ghostpost (MOA)"]];
+const RET=[["std","Standard hash"],["fine","Fine hash"],["tree","Christmas tree"],["lpvo","LPVO horseshoe"],["ghost","Ramus X2 Ghostpost (MOA)"],["ghostm","Ramus X2 Ghostpost (MIL)"]];
 function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;const W=sv.clientWidth,H=sv.clientHeight;if(!W)return;const p=prof()||{},st=p.ret||"std";
-  if(st==="ghost")return ghost(sv,W,H,u==="MIL"?el*3.43775:el,u==="MIL"?wc*3.43775:wc);
+  if(st==="ghost")return ghost(sv,W,H,u==="MIL"?el*3.43775:el,u==="MIL"?wc*3.43775:wc,false);
+  if(st==="ghostm")return ghost(sv,W,H,u==="MOA"?el/3.43775:el,u==="MOA"?wc/3.43775:wc,true);
   const moa=u==="MOA",unit=moa?2:1,span=Math.max(st==="lpvo"?7*unit:4,Math.ceil(Math.max(el+1.5,Math.abs(wc)*2+1)));
   const Ru=st==="lpvo"?Math.min(5*unit,span*.55):1,sc=(H-44)/(span+.5+Ru),cx=W/2,cy=22+sc*Ru,ink=css("--ink"),mut=css("--mut");let s="";
   const L=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ink}" stroke-width="${w||1}"/>`,D=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r||1.6}" fill="${ink}"/>`,T=(x,y,v,a)=>`<text x="${x}" y="${y}" font-size="11" fill="${mut}"${a?` text-anchor="${a}"`:""}>${v}</text>`;
@@ -230,29 +231,34 @@ function reticle(el,wc,u){S._ret=[el,wc,u];const sv=$("#ret");if(!sv)return;cons
   const hx=cx+wc*sc,hy=cy+el*sc;s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2" opacity=".9"/>`;
   s+=`<text x="12" y="${H-12}" font-size="12" fill="${mut}">FFP · ${esc(u)} · hold on the red dot</text>`;sv.innerHTML=s}
 
-/* Ramus X2 Ghostpost — reticle design (c) Ramus Technologies / Renderbrandt. Units: MOA. */
-function ghost(sv,W,H,el,wc){const ink=css("--ink"),mut=css("--mut"),top=5,span=Math.max(14,Math.ceil(Math.max(el+3,Math.abs(wc)*2+3))),sc=(H-30)/(span+top),cx=W/2,cy=8+top*sc;
+/* Ramus X2 Ghostpost — reticle design (c) Ramus Technologies / Renderbrandt. MOA original, MIL version scaled 1 MIL = 4 MOA grid. */
+function ghost(sv,W,H,el,wc,mil){const ink=css("--ink"),mut=css("--mut"),bg=css("--card"),q=mil?.25:1,tick=mil?.2:1,dstep=mil?.2:1,fine=mil?.1:.5,EPS=1e-6;
+  const M=(x,m)=>Math.abs(x/m-Math.round(x/m))<EPS,rng=(a,b,st)=>{const o=[];for(let i=Math.round(a/st);i*st<=b+EPS;i++)o.push(+(i*st).toFixed(4));return o};
+  const top=5*q,span=Math.max(14*q,Math.max(el+3*q,Math.abs(wc)*2+3*q)),sc=(H-30)/(span+top),cx=W/2,cy=8+top*sc;
   const X=u=>cx+u*sc,Y=v=>cy+v*sc;let s="";const L=(x1,y1,x2,y2,w)=>`<line x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="${ink}" stroke-width="${w||1}"/>`;
-  const dot=(u,v,r)=>`<circle cx="${X(u)}" cy="${Y(v)}" r="${r}" fill="${ink}"/>`,lab=(u,v,txt,a)=>sc>5?`<text x="${X(u)}" y="${Y(v)}" font-size="${Math.min(12,Math.max(9,sc*.75))}" fill="${ink}" stroke="${css("--card")}" stroke-width="3" paint-order="stroke"${a?` text-anchor="${a}"`:""}>${txt}</text>`:"";
-  const dr=i=>{const a=Math.abs(i);return(a%4===0?1.6:a%2===0?1.2:.75)*Math.max(.8,Math.min(1.6,sc/9))};
-  const R=40;s+=`<circle cx="${cx}" cy="${cy}" r="${R*sc}" fill="none" stroke="${ink}" stroke-width="2"/>`;
-  // horizontal stadia
-  for(const g of[-1,1]){s+=L(g*1,0,g*32,0,1.2);for(let i=.5;i<=32;i+=.5){const fine=i%1!==0;if(fine&&i<24)continue;const h=i%8===0?1.1:i%4===0?.8:i%2===0?.5:fine?.3:.3;if(i%2!==0&&i<24&&!fine)continue;s+=L(g*i,-h,g*i,h,i%8===0?1.2:1)}
-    for(const i of[8,16,24,32])s+=lab(g*i,-1.6,i,"middle");
-    s+=`<polygon points="${X(g*32)},${Y(0)} ${X(g*36)},${Y(-1.5)} ${X(g*36)},${Y(1.5)}" fill="none" stroke="${ink}"/>`+`<rect x="${Math.min(X(g*36),X(g*R))}" y="${Y(-1.5)}" width="${Math.abs(X(g*R)-X(g*36))}" height="${3*sc}" fill="${ink}"/>`}
-  // vertical: up ladder 0..32, down ladder 0..32, posts
-  s+=L(0,-1,0,-32,1.2)+L(0,-37,0,-R,1.2)+L(0,1,0,32,1.2);
-  for(const g of[-1,1])for(let i=1;i<=32;i+=(g<0&&i>=24?.5:1)){const h=i%4===0?1:i%2===0?.6:.35;s+=L(-h,g*i,h,g*i,1);if(i%4===0&&i<=32)s+=lab(1.4,g*i+.45,i)}
-  s+=`<polygon points="${X(0)},${Y(32)} ${X(-1.5)},${Y(36)} ${X(1.5)},${Y(36)}" fill="none" stroke="${ink}"/><rect x="${X(-1.5)}" y="${Y(36)}" width="${3*sc}" height="${(R-36)*sc}" fill="${ink}"/>`+dot(0,0,1.2);
-  // dot field
-  const row=(v,from,to)=>{let o="";for(let i=from;i<=to;i++)for(const g of[-1,1])o+=dot(g*i,v,dr(i));return o};
+  const fs=Math.min(12,Math.max(9,sc*q*.75)),lw=txt=>String(txt).length*fs*.6+6,dot=(u,v,r)=>`<circle cx="${X(u)}" cy="${Y(v)}" r="${r}" fill="${ink}"/>`;
+  const labs=[];const lab=(u,v,txt,anchor)=>{if(sc*q<4)return"";const w=lw(txt),x=X(u),y=Y(v),x0=anchor==="middle"?x-w/2:x-3;labs.push([x0,y-fs,x0+w,y+3]);return`<text x="${x}" y="${y}" font-size="${fs}" fill="${ink}"${anchor?` text-anchor="${anchor}"`:""}>${txt}</text>`};
+  const free=(u,v,r)=>{const x=X(u),y=Y(v);return!labs.some(b=>x+r>b[0]&&x-r<b[2]&&y+r>b[1]&&y-r<b[3])};
+  const dr=i=>(M(i,4*q)?1.6:(!mil&&M(i,2*q))?1.2:.75)*Math.max(.8,Math.min(1.6,sc*q/9));
+  const R=40*q,P=36*q,E=32*q;let T="";
+  // labels first so marks can avoid them
+  for(const g of[-1,1])for(const i of rng(8*q,E,8*q))T+=lab(g*i,-1.1*q-5/sc,mil?i:Math.round(i),"middle");
+  for(const g of[-1,1])for(const i of rng(4*q,E,4*q))T+=lab(1.45*q+3/sc,g*i+fs*.35/sc,mil?i:Math.round(i));
+  s+=`<circle cx="${cx}" cy="${cy}" r="${R*sc}" fill="none" stroke="${ink}" stroke-width="2"/>`;
+  for(const g of[-1,1]){s+=L(g*q,0,g*E,0,1.2);
+    for(const i of rng(fine,E,fine)){const inFine=i>=24*q-EPS,main=M(i,2*q);if(!main&&!inFine)continue;const h=(M(i,8*q)?1.1:M(i,4*q)?.8:main?.5:.3)*q;s+=L(g*i,-h,g*i,h,M(i,8*q)?1.2:1)}
+    s+=`<polygon points="${X(g*E)},${Y(0)} ${X(g*P)},${Y(-1.5*q)} ${X(g*P)},${Y(1.5*q)}" fill="none" stroke="${ink}"/><rect x="${Math.min(X(g*P),X(g*R))}" y="${Y(-1.5*q)}" width="${Math.abs(X(g*R)-X(g*P))}" height="${3*q*sc}" fill="${ink}"/>`}
+  s+=L(0,-q,0,-E,1.2)+L(0,-37*q,0,-R,1.2)+L(0,q,0,E,1.2);
+  for(const g of[-1,1])for(const i of rng(g<0?fine:tick,E,g<0?fine:tick)){const inFine=i>=24*q-EPS;if(g<0&&!inFine&&!M(i,tick))continue;const h=(M(i,4*q)?1:M(i,mil?1:2*q)?.6:.35)*q;s+=L(-h,g*i,h,g*i,1)}
+  s+=`<polygon points="${X(0)},${Y(E)} ${X(-1.5*q)},${Y(P)} ${X(1.5*q)},${Y(P)}" fill="none" stroke="${ink}"/><rect x="${X(-1.5*q)}" y="${Y(P)}" width="${3*q*sc}" height="${(R-P)*sc}" fill="${ink}"/>`+dot(0,0,1.2);
+  const row=(v,a,b)=>{let o="";for(const i of rng(a*q,b*q,dstep))for(const g of[-1,1]){const r=dr(i);if(free(g*i,v*q,r+2))o+=dot(g*i,v*q,r)}return o};
   s+=row(-8,2,8)+row(-4,2,8);
-  for(let v=-16;v<=16;v++)for(const g of[-1,1])if(v!==0)s+=dot(g*16,v,v%4===0?dr(4):dr(1));
-  s+=row(4,2,8)+[12,20].map(i=>dot(i,4,dr(4))+dot(-i,4,dr(4))).join("");
+  for(const v of rng(-16*q,16*q,dstep))for(const g of[-1,1])if(Math.abs(v)>EPS){const r=M(v,4*q)?dr(4*q):dr(dstep*.999);if(free(g*16*q,v,r+2))s+=dot(g*16*q,v,r)}
+  s+=row(4,2,8);for(const i of[12,20])for(const g of[-1,1])s+=dot(g*i*q,4*q,dr(4*q));
   s+=row(8,1,12)+row(12,1,12)+row(16,1,16)+row(20,1,16)+row(24,1,20)+row(28,1,20)+row(32,1,24);
-  for(const v of[4,8,12,16,20])s+=dot(20,v,dr(4))+dot(-20,v,dr(4));
-  const hx=X(wc),hy=Y(el);s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${css("--card")}" stroke-width="2" opacity=".9"/>`;
-  s+=`<rect x="0" y="${H-24}" width="${W}" height="24" fill="${css("--bg")}"/><text x="12" y="${H-8}" font-size="12" fill="${mut}">Ramus X2 Ghostpost · FFP · MOA · hold on the red dot</text>`;sv.innerHTML=s}
+  for(const v of[4,8,12,16,20])for(const g of[-1,1])s+=dot(g*20*q,v*q,dr(4*q));
+  s+=T;const hx=X(wc),hy=Y(el);s+=`<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="${css("--brass")}" stroke-dasharray="4 4"/><circle cx="${hx}" cy="${hy}" r="7" fill="${css("--red")}" stroke="${bg}" stroke-width="2" opacity=".9"/>`;
+  s+=`<rect x="0" y="${H-24}" width="${W}" height="24" fill="${css("--bg")}"/><text x="12" y="${H-8}" font-size="12" fill="${mut}">Ramus X2 Ghostpost · FFP · ${mil?"MIL":"MOA"} · hold on the red dot</text>`;sv.innerHTML=s}
 
 function vData(){const p=prof();if(!p)return noProfile();const u=p.unit||"MIL",c=current(p),fit=c.m.fit,vel=S.vel.filter(v=>v.pid===p.id).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),hits=S.hits.filter(h=>h.pid===p.id).sort((a,b)=>num(a.yd)-num(b.yd)),e=S.env;
   const res=id=>fit&&fit.res?fit.res.find(r=>r.id===id):null;
